@@ -1,14 +1,23 @@
+<!-- Main page -->
+
 <!doctype html>
 <html lang="en">
+  
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Type Invaders — Typing Arcade</title>
 <meta name="description" content="Type words to shoot down descending invaders.">
 <script src="game.js" defer></script>
+<script src="auth.js" defer></script>
+<script src="game.js" defer></script>
 </head>
 <body>
 <main>
+  <nav>
+    <span id="accountName"></span>
+    <button id="logout">Logout</button>
+</nav>
   <header><h1>Type Invaders <small>· Typing Arcade</small></h1></header>
   <section aria-label="Game">
     <p>Score <strong id="score">00000</strong> · Wave <strong id="wave">01</strong> · <strong id="hull" aria-label="3 lives">♥ ♥ ♥</strong></p>
