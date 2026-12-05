@@ -1,45 +1,359 @@
-<!-- Main page -->
 
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  
+
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Type Invaders — Typing Arcade</title>
-<meta name="description" content="Type words to shoot down descending invaders.">
-<script src="game.js" defer></script>
-<script src="auth.js" defer></script>
-<script src="game.js" defer></script>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>Type Invaders — Typing Arcade</title>
+
+    <meta name="description" content="Type words to shoot down descending invaders.">
+
+    <!-- Load JavaScript files in dependency order.
+         The defer attribute waits until HTML parsing is complete. -->
+    <script src="auth.js" defer></script>
+    <script src="player.js" defer></script>
+    <script src="comments.js" defer></script>
+    <script src="game.js" defer></script>
+
+    <!-- Main stylesheet -->
+    <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
+
 <main>
-  <nav>
-    <span id="accountName"></span>
-    <button id="logout">Logout</button>
-</nav>
-  <header><h1>Type Invaders <small>· Typing Arcade</small></h1></header>
-  <section aria-label="Game">
-    <p>Score <strong id="score">00000</strong> · Wave <strong id="wave">01</strong> · <strong id="hull" aria-label="3 lives">♥ ♥ ♥</strong></p>
-    <svg id="playfield" width="560" height="420" aria-label="Game playfield">
-      <foreignObject id="canvasFrame" width="560" height="420">
-        <canvas id="field" width="560" height="420" role="img" aria-label="Space shooter playfield" aria-describedby="targets"></canvas>
-      </foreignObject>
-      <foreignObject id="wordSlot" x="177" y="381" width="206" height="30">
-        <input id="typing" type="text" aria-label="Type an invader’s word" size="16" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type the word" disabled>
-      </foreignObject>
-    </svg>
-    <p id="targets" hidden></p>
-    <p>
-      <button id="action">Start</button>
-    </p>
-    <p id="detail" role="status">Type an invader’s word to fire.</p>
-    <p><kbd>Enter</kbd> start · <kbd>Esc</kbd> pause / resume · <button id="sound" aria-pressed="false">Sound off</button></p>
-  </section>
-  <details>
-    <summary>Leaderboard · scores on this device</summary>
-    <ol id="scores"></ol>
-  </details>
+
+    <!-- =========================================
+         PLAYER ACCOUNT AREA
+         Displays Login/Register links and the
+         current player's account name.
+    ========================================== -->
+    <div class="account-area">
+
+        <!-- Links for players who do not have an account -->
+        <div class="account-actions">
+            <a href="login.html" id="loginLink">Login</a>
+            <a href="register.html" id="registerLink">Register</a>
+        </div>
+
+        <!-- Button used to open the player profile -->
+        <button id="accountButton" class="account-button">
+            <span id="accountName">Guest</span>
+            <span>▼</span>
+        </button>
+
+    </div>
+
+
+    <!-- =========================================
+         PLAYER PROFILE POPUP
+         Displays the player's information and
+         highest achievements.
+         This popup can be dragged using its header.
+    ========================================== -->
+    <div id="profilePopup" class="profile-popup">
+
+        <!-- Draggable popup header and close button -->
+        <div id="profileHeader" class="profile-header">
+
+            <strong>Player Profile</strong>
+
+            <button id="closeProfile">×</button>
+
+        </div>
+
+        <!-- Player information and statistics -->
+        <div class="profile-content">
+
+            <!-- Player's username -->
+            <h2 id="profileUsername">Guest</h2>
+
+            <!-- Indicates whether the player is a Guest or registered user -->
+            <p id="profileType">Guest Player</p>
+
+            <!-- Player's highest score -->
+            <div class="profile-stat">
+                <span>Highest Score</span>
+                <strong id="highestScore">00000</strong>
+            </div>
+
+            <!-- Player's highest wave reached -->
+            <div class="profile-stat">
+                <span>Highest Wave Reached</span>
+                <strong id="highestWave">01</strong>
+            </div>
+
+            <!-- Logout button for registered users -->
+            <button id="logout" hidden>Logout</button>
+
+        </div>
+
+    </div>
+
+
+    <!-- =========================================
+         GUEST REGISTRATION POPUP
+         Encourages Guest players to create an
+         account after completing their first game.
+    ========================================== -->
+    <div id="guestPopup" class="modal-overlay">
+
+        <div class="guest-modal">
+
+            <!-- Closes the Guest registration popup -->
+            <button id="closeGuestPopup" class="modal-close">
+                ×
+            </button>
+
+            <h2>Enjoying Type Invaders?</h2>
+
+            <p>
+                Create an account to save your progress
+                and keep track of your achievements!
+            </p>
+
+            <!-- Redirects the player to the registration page -->
+            <a href="register.html" class="register-button">
+                Create Account
+            </a>
+
+            <!-- Allows the player to continue without registering -->
+            <button id="continueGuest">
+                Continue as Guest
+            </button>
+
+        </div>
+
+    </div>
+
+
+    <!-- =========================================
+         GAME HEADER
+         Displays the game title.
+    ========================================== -->
+    <header>
+
+        <h1>
+            Type Invaders
+            <small>· Typing Arcade</small>
+        </h1>
+
+    </header>
+
+
+    <!-- =========================================
+         GAME SECTION
+         Contains the game interface, canvas,
+         typing input, and game controls.
+    ========================================== -->
+    <section aria-label="Game">
+
+        <!-- Displays the current score, wave, and remaining lives -->
+        <p>
+            Score <strong id="score">00000</strong>
+            · Wave <strong id="wave">01</strong>
+            · <strong id="hull" aria-label="3 lives">♥ ♥ ♥</strong>
+        </p>
+
+        <!-- SVG game playfield containing the canvas and typing input -->
+        <svg
+            id="playfield"
+            width="560"
+            height="420"
+            aria-label="Game playfield"
+        >
+
+            <!-- Canvas used to draw the game -->
+            <foreignObject
+                id="canvasFrame"
+                width="560"
+                height="420"
+            >
+                <canvas
+                    id="field"
+                    width="560"
+                    height="420"
+                    role="img"
+                    aria-label="Space shooter playfield"
+                    aria-describedby="targets"
+                ></canvas>
+            </foreignObject>
+
+            <!-- Input where players type the invaders' words -->
+            <foreignObject
+                id="wordSlot"
+                x="177"
+                y="381"
+                width="206"
+                height="30"
+            >
+                <input
+                    id="typing"
+                    type="text"
+                    aria-label="Type an invader’s word"
+                    size="16"
+                    autocomplete="off"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    placeholder="Type the word"
+                    disabled
+                >
+            </foreignObject>
+
+        </svg>
+
+        <!-- Hidden text area for game target information -->
+        <p id="targets" hidden></p>
+
+        <!-- Button used to start the game -->
+        <p>
+            <button id="action">Start</button>
+        </p>
+
+        <!-- Displays game messages and status information -->
+        <p id="detail" role="status">
+            Type an invader’s word to fire.
+        </p>
+
+        <!-- Displays keyboard controls and sound settings -->
+        <p>
+            <kbd>Enter</kbd> start
+            ·
+            <kbd>Esc</kbd> pause / resume
+            ·
+            <button id="sound" aria-pressed="false">
+                Sound off
+            </button>
+        </p>
+
+    </section>
+
+
+    <!-- =========================================
+         LEADERBOARD
+         Displays the highest scores saved on
+         the current device.
+    ========================================== -->
+    <details>
+
+        <summary>
+            Leaderboard · scores on this device
+        </summary>
+
+        <ol id="scores"></ol>
+
+    </details>
+
+
+    <!-- =========================================
+         GAME OVER ACCOUNT POPUP
+         Offers Guest players the option to create
+         an account after finishing a game.
+    ========================================== -->
+
+    <!-- Hidden checkbox controls the popup's visibility -->
+    <input
+        type="checkbox"
+        id="accountPopupToggle"
+        hidden
+    >
+
+    <div class="account-overlay">
+
+        <div class="account-modal">
+
+            <!-- Closes the popup -->
+            <label
+                for="accountPopupToggle"
+                class="close-popup"
+            >
+                ✕
+            </label>
+
+            <h2>GAME OVER</h2>
+
+            <h3>Great Job, Guest!</h3>
+
+            <p>
+                Would you like to create an account?
+            </p>
+
+            <!-- Displays the Guest player's final game statistics -->
+            <div class="popup-stats">
+
+                <p>
+                    Your Score:
+                    <strong id="guestScore">00000</strong>
+                </p>
+
+                <p>
+                    Wave Reached:
+                    <strong id="guestWave">01</strong>
+                </p>
+
+            </div>
+
+            <!-- Redirects the Guest player to registration -->
+            <a href="register.html" class="create-account">
+                Create Account
+            </a>
+
+            <!-- Closes the popup without creating an account -->
+            <label
+                for="accountPopupToggle"
+                class="maybe-later"
+            >
+                Maybe Later
+            </label>
+
+            <small>
+                You can continue playing as Guest.
+            </small>
+
+        </div>
+
+    </div>
+
+
+    <!-- =========================================
+         COMMENT SECTION
+         Allows players to submit comments.
+         Comments are displayed with the player's
+         username and saved in localStorage.
+    ========================================== -->
+    <section id="commentSection">
+
+        <h2>Player Comments</h2>
+
+        <!-- Form used to submit a new comment -->
+        <form id="commentForm">
+
+            <!-- Text area where the player writes a comment -->
+            <textarea
+                id="commentInput"
+                placeholder="Write your comment here..."
+                maxlength="300"
+                rows="4"
+                required
+            ></textarea>
+
+            <!-- Submits the comment -->
+            <button type="submit">
+                Post Comment
+            </button>
+
+        </form>
+
+        <h3>Comments</h3>
+
+        <!-- JavaScript inserts submitted comments into this list -->
+        <ul id="commentList"></ul>
+
+    </section>
+
 </main>
+
 </body>
 </html>
