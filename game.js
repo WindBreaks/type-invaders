@@ -12,15 +12,15 @@ const words = [
   "afterglow andromeda antimatter blackhole chronicle constellation equilibrium hyperspace interstellar luminance magnetosphere microgravity supernova trajectory ultraviolet"
 ].map(group => group.split(" "));
 
-const background = "#090e18";
-const ink = "#e2edea";
-const green = "#a5f28e";
+const background = "#06100a";
+const ink = "#d9f5dd";
+const green = "#a8ff91";
 const sprites = {
   ship: ["0001000","0001000","0011100","1011101","1111111","1101011","0100010"],
   invader: ["0100010","0010100","0111110","1101011","1111111","1011101","1010101"],
   drone: ["0011100","0111110","1111111","1101011","1111111","0100010","1000001"]
 };
-const wordFont = "16px monospace";
+const wordFont = "14px 'Press Start 2P', monospace";
 
 const storageKey = "type-invaders-high-scores";
 let scores = [];
@@ -30,10 +30,79 @@ try {
 } catch { /* Storage can be unavailable. */ }
 
 const game = { mode:"ready", score:0, wave:1, lives:3, kills:0, elapsed:0, spawn:0, ship:.5, enemies:[], effects:[], target:null };
-let width, height, previous = 0, sound = false, audio;
+let width, height, previous = 0, sound = false;
+let musicEnabled = false, musicTrack = "", activeMusicClip = null, nextKeyboardClip = 0, nextClickClip = 0;
 const pad = (value, length = 5) => String(value).padStart(length, "0");
 const defenseY = () => height - 106;
 const shipY = () => height - 65;
+
+function createAudioClip(path, volume, loop = false, preload = "none") {
+  const clip = new Audio();
+  clip.preload = preload;
+  clip.volume = volume;
+  clip.loop = loop;
+  clip.src = path;
+  return clip;
+}
+
+const keyboardClips = [
+  createAudioClip("./SFXs/KeyboardType-1.mp3", .3),
+  createAudioClip("./SFXs/KeyboardType-2.mp3", .3)
+];
+const clickClips = [
+  createAudioClip("./SFXs/Click1.mp3", .35),
+  createAudioClip("./SFXs/Click2.mp3", .35)
+];
+const beamClip = createAudioClip("./SFXs/BeamAttack.mp3", .5);
+const startGameClip = createAudioClip("./SFXs/StartGameClick.mp3", .45);
+const typingWrongClip = createAudioClip("./SFXs/TypingWrong.mp3", .45);
+const sfxClips = [...keyboardClips, ...clickClips, beamClip, startGameClip, typingWrongClip];
+const musicClips = {
+  menu: createAudioClip("./SFXs/MenuMusic.mp3", .38, true, "none"),
+  game: createAudioClip("./SFXs/BattleTheme.mp3", .38, true, "none")
+};
+
+function playClip(clip) {
+  if (!sound || !clip) return;
+  try {
+    clip.pause();
+    clip.currentTime = 0;
+    const playback = clip.play();
+    playback?.catch(() => {});
+  } catch { /* Keep gameplay running if audio is unavailable. */ }
+}
+
+function playTypingSfx() {
+  playClip(keyboardClips[nextKeyboardClip]);
+  nextKeyboardClip = 1 - nextKeyboardClip;
+}
+
+function playUiClick() {
+  playClip(clickClips[nextClickClip]);
+  nextClickClip = 1 - nextClickClip;
+}
+
+function syncMusic() {
+  if (!musicEnabled || document.hidden) {
+    activeMusicClip?.pause();
+    if (activeMusicClip) {
+      try { activeMusicClip.currentTime = 0; } catch { /* Ignore an unfinished media seek. */ }
+    }
+    activeMusicClip = null;
+    musicTrack = "";
+    return;
+  }
+  const nextTrack = game.mode === "running" ? "game" : "menu";
+  if (musicTrack === nextTrack && activeMusicClip) return;
+  activeMusicClip?.pause();
+  if (activeMusicClip) {
+    try { activeMusicClip.currentTime = 0; } catch { /* Ignore an unfinished media seek. */ }
+  }
+  musicTrack = nextTrack;
+  activeMusicClip = musicClips[nextTrack];
+  const playback = activeMusicClip.play();
+  playback?.catch(() => {});
+}
 
 function renderScores() {
   const list = byId("scores");
@@ -54,32 +123,48 @@ function renderHud() {
   byId("hull").setAttribute("aria-label", game.lives + " lives");
 }
 
-function playTone(start, end, duration) {
-  if (!sound || !audio) return;
-  const now = audio.currentTime;
-  const oscillator = audio.createOscillator();
-  const volume = audio.createGain();
-  oscillator.type = "triangle";
-  oscillator.frequency.setValueAtTime(start, now);
-  oscillator.frequency.exponentialRampToValueAtTime(end, now + duration);
-  volume.gain.setValueAtTime(.10, now);
-  volume.gain.exponentialRampToValueAtTime(.001, now + duration);
-  oscillator.connect(volume).connect(audio.destination);
-  oscillator.start(now);
-  oscillator.stop(now + duration);
-}
-
 byId("sound").addEventListener("click", () => {
-  if (!window.AudioContext) return;
   sound = !sound;
   if (sound) {
-    audio ??= new AudioContext();
-    audio.resume().catch(() => {});
-    playTone(390, 680, .12);
+    for (const clip of sfxClips) {
+      clip.preload = "auto";
+      clip.load();
+    }
+    playUiClick();
+  } else {
+    for (const clip of sfxClips) clip.pause();
   }
   byId("sound").textContent = sound ? "Sound on" : "Sound off";
   byId("sound").setAttribute("aria-pressed", String(sound));
 });
+
+byId("music").addEventListener("click", () => {
+  musicEnabled = !musicEnabled;
+  byId("music").textContent = musicEnabled ? "Music on" : "Music off";
+  byId("music").setAttribute("aria-pressed", String(musicEnabled));
+  syncMusic();
+});
+
+const crtSettings = [
+  ["crtScanlines", "crt-scanlines", true],
+  ["crtGlow", "crt-glow", true],
+  ["crtVignette", "crt-vignette", false]
+];
+let savedCrtSettings = {};
+try {
+  const saved = JSON.parse(localStorage.getItem("type-invaders-crt-settings") || "{}");
+  if (saved && typeof saved === "object" && !Array.isArray(saved)) savedCrtSettings = saved;
+} catch { /* Use the default display settings. */ }
+for (const [id, className, defaultValue] of crtSettings) {
+  const option = byId(id);
+  option.checked = typeof savedCrtSettings[id] === "boolean" ? savedCrtSettings[id] : defaultValue;
+  document.body.classList.toggle(className, option.checked);
+  option.addEventListener("change", () => {
+    document.body.classList.toggle(className, option.checked);
+    savedCrtSettings[id] = option.checked;
+    try { localStorage.setItem("type-invaders-crt-settings", JSON.stringify(savedCrtSettings)); } catch { /* Keep the setting for this page. */ }
+  });
+}
 
 function resize() {
   width = Math.min(560, document.documentElement.clientWidth - 16);
@@ -125,6 +210,7 @@ function describeEnemies() {
 
 function setMode(mode) {
   game.mode = mode;
+  syncMusic();
   const running = mode === "running";
   action.hidden = running;
   typing.disabled = !running;
@@ -146,6 +232,7 @@ function resetInput() {
 }
 
 function start() {
+  playClip(startGameClip);
   Object.assign(game,{score:0,wave:1,lives:3,kills:0,elapsed:0,spawn:2.5,ship:.5,enemies:[],effects:[],target:null});
   resetInput();
   renderHud();
@@ -163,7 +250,10 @@ function end() {
 }
 
 function activate() {
-  if (game.mode === "paused") setMode("running");
+  if (game.mode === "paused") {
+    playUiClick();
+    setMode("running");
+  }
   else if (game.mode !== "running") start();
 }
 
@@ -191,7 +281,7 @@ function shoot() {
   removeEnemy(enemy);
   resetInput();
   renderHud();
-  playTone(690, 250, .13);
+  playClip(beamClip);
 }
 
 typing.addEventListener("beforeinput", event => {
@@ -200,9 +290,20 @@ typing.addEventListener("beforeinput", event => {
 typing.addEventListener("input", event => {
   if (game.mode !== "running" || event.isComposing) return;
   typing.value = typing.value.toLowerCase().replace(/[^a-z]/g, "");
-  if (updateTarget() && typing.value === game.target.word) shoot();
+  const wasInvalid = typing.getAttribute("aria-invalid") === "true";
+  const matches = updateTarget();
+  if (event.inputType?.startsWith("insert")) {
+    if (typing.value && !matches && !wasInvalid) playClip(typingWrongClip);
+    else playTypingSfx();
+  }
+  if (matches && typing.value === game.target.word) shoot();
 });
 action.addEventListener("click", activate);
+document.addEventListener("click", event => {
+  if (!(event.target instanceof Element)) return;
+  const control = event.target.closest("button, summary, .crt-options input");
+  if (control && !control.matches("#sound, #action")) playUiClick();
+}, true);
 document.addEventListener("keydown", event => {
   if (event.key === "Escape" && ["running","paused"].includes(game.mode)) {
     event.preventDefault();
@@ -214,7 +315,11 @@ document.addEventListener("keydown", event => {
     event.preventDefault();
     typing.focus({preventScroll:true});
     typing.value += event.key.toLowerCase();
-    if (updateTarget() && typing.value === game.target.word) shoot();
+    const wasInvalid = typing.getAttribute("aria-invalid") === "true";
+    const matches = updateTarget();
+    if (typing.value && !matches && !wasInvalid) playClip(typingWrongClip);
+    else playTypingSfx();
+    if (matches && typing.value === game.target.word) shoot();
   }
 });
 canvas.addEventListener("click", () => {
@@ -222,6 +327,7 @@ canvas.addEventListener("click", () => {
 });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden && game.mode === "running") setMode("paused");
+  else syncMusic();
 });
 
 function update(dt) {
@@ -240,7 +346,6 @@ function update(dt) {
       if (wasTarget) resetInput();
       game.lives--;
       renderHud();
-      playTone(190, 65, .26);
       if (game.lives === 0) { end(); break; }
     }
   }
@@ -273,7 +378,7 @@ function drawInvader(enemy) {
   const y = enemy.y;
   const selected = enemy === game.target;
   const sprite = enemy.drone ? sprites.drone : sprites.invader;
-  drawSprite(sprite, x, y, selected ? green : enemy.drone ? "#8cbbf1" : "#c4a1e9", 3);
+  drawSprite(sprite, x, y, selected ? green : enemy.drone ? "#79d895" : "#b3f2bd", 3);
   context.strokeStyle = green;
   context.font = wordFont;
   const textWidth = context.measureText(enemy.word).width;
@@ -296,11 +401,11 @@ function drawInvader(enemy) {
 function draw(dt) {
   context.fillStyle = background;
   context.fillRect(0, 0, width, height);
-  context.fillStyle = "#35455c";
+  context.fillStyle = "#24442a";
   for (let i = 0; i < 46; i++) {
     context.fillRect(8 + (i * 137) % (width - 16), 8 + (i * 79) % (height - 16), 1, 1);
   }
-  context.strokeStyle = "#52647d";
+  context.strokeStyle = "#456c4a";
   context.strokeRect(4.5, 4.5, width - 9, height - 9);
   context.setLineDash([4, 5]);
   path([[5, defenseY()], [width - 5, defenseY()]]);
@@ -310,10 +415,10 @@ function draw(dt) {
   else {
     const center = width / 2;
     const middle = defenseY() / 2;
-    if (game.mode === "ready") drawSprite(sprites.invader, center, middle - 29, "#c4a1e9", 5);
+    if (game.mode === "ready") drawSprite(sprites.invader, center, middle - 29, "#b3f2bd", 5);
     context.textAlign = "center";
     context.fillStyle = ink;
-    context.font = "bold 22px monospace";
+    context.font = "14px 'Press Start 2P', monospace";
     const titles = {ready:"PRESS START", paused:"PAUSED", over:"GAME OVER"};
     context.fillText(titles[game.mode], center, middle + 13);
   }

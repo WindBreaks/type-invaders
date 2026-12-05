@@ -5,28 +5,43 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Type Invaders — Typing Arcade</title>
 <meta name="description" content="Type words to shoot down descending invaders.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
 <script src="game.js" defer></script>
 </head>
 <body>
+<div class="crt-page-effects" aria-hidden="true"></div>
 <main>
   <header><h1>Type Invaders <small>· Typing Arcade</small></h1></header>
   <section aria-label="Game">
     <p>Score <strong id="score">00000</strong> · Wave <strong id="wave">01</strong> · <strong id="hull" aria-label="3 lives">♥ ♥ ♥</strong></p>
-    <svg id="playfield" width="560" height="420" aria-label="Game playfield">
-      <foreignObject id="canvasFrame" width="560" height="420">
-        <canvas id="field" width="560" height="420" role="img" aria-label="Space shooter playfield" aria-describedby="targets"></canvas>
-      </foreignObject>
-      <foreignObject id="wordSlot" x="177" y="381" width="206" height="30">
-        <input id="typing" type="text" aria-label="Type an invader’s word" size="16" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type the word" disabled>
-      </foreignObject>
-    </svg>
+    <div class="screen-shell">
+      <svg id="playfield" width="560" height="420" aria-label="Game playfield">
+        <foreignObject id="canvasFrame" width="560" height="420">
+          <canvas id="field" width="560" height="420" role="img" aria-label="Space shooter playfield" aria-describedby="targets"></canvas>
+        </foreignObject>
+        <foreignObject id="wordSlot" x="177" y="381" width="206" height="30">
+          <input id="typing" type="text" aria-label="Type an invader’s word" size="16" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type the word" disabled>
+        </foreignObject>
+      </svg>
+    </div>
     <p id="targets" hidden></p>
     <p>
       <button id="action">Start</button>
     </p>
     <p id="detail" role="status">Type an invader’s word to fire.</p>
-    <p><kbd>Enter</kbd> start · <kbd>Esc</kbd> pause / resume · <button id="sound" aria-pressed="false">Sound off</button></p>
+    <p><kbd>Enter</kbd> start · <kbd>Esc</kbd> pause / resume · <button id="sound" aria-pressed="false">Sound off</button> <button id="music" aria-pressed="false">Music off</button></p>
   </section>
+  <details class="display-options">
+    <summary>CRT display options</summary>
+    <div class="crt-options" role="group" aria-label="CRT effects">
+      <label><input id="crtScanlines" type="checkbox"> Scanlines</label>
+      <label><input id="crtGlow" type="checkbox"> Phosphor glow</label>
+      <label><input id="crtVignette" type="checkbox"> Screen vignette</label>
+    </div>
+  </details>
   <details>
     <summary>Leaderboard · scores on this device</summary>
     <ol id="scores"></ol>
