@@ -448,10 +448,93 @@ if (logoutButton) {
         // Remove the current player's login session.
         sessionStorage.removeItem(SESSION_KEY);
 
-        // Return the player to the login page.
-        window.location.href = "login.html";
+        // Return to the game as a Guest player.
+        window.location.href = "index.html";
 
     });
+}
+
+
+// =========================================
+// PLAY AS GUEST
+// Clears any existing registered-player session
+// before returning to the game as a Guest.
+// =========================================
+
+const playAsGuestButton = document.getElementById("playAsGuest");
+
+if (playAsGuestButton) {
+
+    playAsGuestButton.addEventListener("click", function() {
+
+        sessionStorage.removeItem(SESSION_KEY);
+        window.location.href = "index.html";
+
+    });
+}
+
+
+// =========================================
+// AUTH PAGE MENU MUSIC
+// Tries to start the menu track on page load.
+// If autoplay is blocked, the button can start it
+// after the player presses it.
+// =========================================
+
+const authMusicButton = document.getElementById("authMusic");
+
+if (authMusicButton) {
+
+    const authMenuMusic = new Audio("./SFXs/MenuMusic.mp3");
+    authMenuMusic.loop = true;
+    authMenuMusic.volume = 0.38;
+    let authMusicEnabled = false;
+    let authMusicAttempt = 0;
+
+    async function startAuthMusic() {
+
+        const attempt = ++authMusicAttempt;
+        authMusicEnabled = true;
+
+        try {
+            await authMenuMusic.play();
+            if (attempt !== authMusicAttempt) return;
+
+            authMusicButton.textContent = "Music on";
+            authMusicButton.setAttribute("aria-pressed", "true");
+        } catch {
+            if (attempt !== authMusicAttempt) return;
+
+            authMusicEnabled = false;
+            authMusicButton.textContent = "Tap for music";
+            authMusicButton.setAttribute("aria-pressed", "false");
+        }
+    }
+
+    function stopAuthMusic() {
+
+        authMusicAttempt++;
+        authMusicEnabled = false;
+        authMenuMusic.pause();
+        authMenuMusic.currentTime = 0;
+        authMusicButton.textContent = "Music off";
+        authMusicButton.setAttribute("aria-pressed", "false");
+    }
+
+    authMusicButton.addEventListener("click", function() {
+
+        if (authMusicEnabled) stopAuthMusic();
+        else startAuthMusic();
+    });
+
+    document.addEventListener("visibilitychange", function() {
+
+        if (document.hidden && authMusicEnabled) stopAuthMusic();
+
+    });
+
+    // Try to start music as soon as the auth page loads.
+    startAuthMusic();
 }
 
 
@@ -466,9 +549,20 @@ if (logoutButton) {
 // =========================================
 
 const accountName = document.getElementById("accountName");
+const currentUser = sessionStorage.getItem(SESSION_KEY);
 
 if (accountName) {
 
     accountName.textContent =
-        "Player: " + (sessionStorage.getItem(SESSION_KEY) || "Guest");
+        "Player: " + (currentUser || "Guest");
+}
+
+const loginLink = document.getElementById("loginLink");
+const registerLink = document.getElementById("registerLink");
+
+if (loginLink) loginLink.hidden = Boolean(currentUser);
+if (registerLink) registerLink.hidden = Boolean(currentUser);
+
+if (logoutButton) {
+    logoutButton.hidden = !currentUser;
 }

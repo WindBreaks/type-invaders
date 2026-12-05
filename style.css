@@ -135,6 +135,58 @@ header {
   text-align: center;
 }
 
+.account-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 18px;
+  width: min(100%, 560px);
+  margin: 0 auto 20px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: .68rem;
+}
+
+.account-bar a {
+  color: var(--cyan);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.account-bar a:hover {
+  color: var(--mint);
+}
+
+.account-bar button {
+  min-height: 32px;
+  padding: 5px 9px;
+  font-size: .62rem;
+}
+
+.auth-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin: 16px 0;
+}
+
+.auth-container {
+  padding-top: 64px;
+}
+
+.auth-music-button {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  min-height: 28px;
+  padding: 5px 8px;
+  font-size: .55rem;
+  letter-spacing: .04em;
+}
+
 header::before {
   display: block;
   margin-bottom: 9px;
@@ -400,6 +452,75 @@ summary {
 
 #scores strong {
   color: var(--amber);
+}
+
+.comments-panel {
+  align-items: stretch;
+  width: min(100%, 560px);
+  margin: 24px auto 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.comments-panel h2 {
+  margin: 0 0 14px;
+  color: var(--amber);
+  font-size: .9rem;
+}
+
+.comments-panel form {
+  display: grid;
+  gap: 10px;
+}
+
+.comments-panel label,
+#commentStatus,
+#commentList {
+  font-size: .68rem;
+  line-height: 1.8;
+}
+
+#commentInput {
+  width: 100%;
+  min-height: 88px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: #08130b;
+  color: var(--text);
+  font: .72rem/1.7 "Press Start 2P", "Courier New", Courier, monospace;
+  resize: vertical;
+}
+
+#commentInput:focus-visible {
+  border-color: var(--mint);
+  outline: 2px solid rgb(168 255 145 / 30%);
+  outline-offset: 2px;
+}
+
+#commentStatus {
+  min-height: 1.8em;
+  margin: 0;
+  color: var(--muted);
+}
+
+#commentList {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+#commentList li {
+  padding: 10px;
+  border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+#commentList strong {
+  color: var(--cyan);
 }
 
 @media (max-width: 480px) {

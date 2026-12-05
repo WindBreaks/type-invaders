@@ -9,12 +9,20 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<script src="auth.js" defer></script>
+<script src="comment.js" defer></script>
 <script src="game.js" defer></script>
 </head>
 <body>
 <div class="crt-page-effects" aria-hidden="true"></div>
 <main>
   <header><h1>Type Invaders <small>· Typing Arcade</small></h1></header>
+  <nav class="account-bar" aria-label="Account">
+    <strong id="accountName">Player: Guest</strong>
+    <a id="loginLink" href="login.html">Login</a>
+    <a id="registerLink" href="register.html">Register</a>
+    <button id="logout" type="button" hidden>Log out</button>
+  </nav>
   <section aria-label="Game">
     <p>Score <strong id="score">00000</strong> · Wave <strong id="wave">01</strong> · <strong id="hull" aria-label="3 lives">♥ ♥ ♥</strong></p>
     <div class="screen-shell">
@@ -46,6 +54,16 @@
     <summary>Leaderboard · scores on this device</summary>
     <ol id="scores"></ol>
   </details>
+  <section class="comments-panel" aria-labelledby="commentsHeading">
+    <h2 id="commentsHeading">Comments</h2>
+    <form id="commentForm">
+      <label for="commentInput">Leave a comment (up to 300 characters)</label>
+      <textarea id="commentInput" maxlength="300" rows="3" required></textarea>
+      <button type="submit">Post comment</button>
+      <p id="commentStatus" role="status" aria-live="polite"></p>
+    </form>
+    <ul id="commentList" aria-live="polite"></ul>
+  </section>
 </main>
 </body>
 </html>

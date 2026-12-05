@@ -2,10 +2,12 @@
 "use strict";
 
 const COMMENT_KEY = "type-invaders-comments";
+const COMMENT_SESSION_KEY = "type-invaders-session";
 
 const commentForm = document.getElementById("commentForm");
 const commentInput = document.getElementById("commentInput");
 const commentList = document.getElementById("commentList");
+const commentStatus = document.getElementById("commentStatus");
 
 // Load saved comments
 function getComments() {
@@ -22,6 +24,8 @@ function getComments() {
 
 // Display comments
 function renderComments() {
+
+    if (!commentList) return;
 
     commentList.replaceChildren();
 
@@ -44,7 +48,7 @@ function renderComments() {
 }
 
 // Submit comment
-commentForm.addEventListener("submit", function(event) {
+if (commentForm && commentInput) commentForm.addEventListener("submit", function(event) {
 
     event.preventDefault();
 
@@ -52,23 +56,24 @@ commentForm.addEventListener("submit", function(event) {
 
     // Prevent empty comments
     if (!message) {
+        if (commentStatus) commentStatus.textContent = "Write a comment first.";
         return;
     }
 
     // Limit comment length
     if (message.length > 300) {
-        alert("Comment must not exceed 300 characters.");
+        if (commentStatus) commentStatus.textContent = "Comment must not exceed 300 characters.";
         return;
     }
 
-    // Get current player
-    const player = PlayerSystem.getIdentity();
+    // Use the same session created by auth.js after a successful login.
+    const username = sessionStorage.getItem(COMMENT_SESSION_KEY) || "Guest";
 
     const comments = getComments();
 
     // Add new comment
     comments.push({
-        username: player.name,
+        username,
         message: message
     });
 
@@ -79,12 +84,13 @@ commentForm.addEventListener("submit", function(event) {
             JSON.stringify(comments)
         );
     } catch {
-        alert("Unable to save comment.");
+        if (commentStatus) commentStatus.textContent = "Unable to save comment on this device.";
         return;
     }
 
     // Clear input
     commentInput.value = "";
+    if (commentStatus) commentStatus.textContent = "Comment posted.";
 
     // Refresh comment list
     renderComments();

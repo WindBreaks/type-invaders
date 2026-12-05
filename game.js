@@ -30,8 +30,8 @@ try {
 } catch { /* Storage can be unavailable. */ }
 
 const game = { mode:"ready", score:0, wave:1, lives:3, kills:0, elapsed:0, spawn:0, ship:.5, enemies:[], effects:[], target:null };
-let width, height, previous = 0, sound = false;
-let musicEnabled = false, musicTrack = "", activeMusicClip = null, nextKeyboardClip = 0, nextClickClip = 0;
+let width, height, previous = 0, sound = true;
+let musicEnabled = true, musicTrack = "", activeMusicClip = null, musicAttempt = 0, nextKeyboardClip = 0, nextClickClip = 0;
 const pad = (value, length = 5) => String(value).padStart(length, "0");
 const defenseY = () => height - 106;
 const shipY = () => height - 65;
@@ -84,6 +84,7 @@ function playUiClick() {
 
 function syncMusic() {
   if (!musicEnabled || document.hidden) {
+    musicAttempt++;
     activeMusicClip?.pause();
     if (activeMusicClip) {
       try { activeMusicClip.currentTime = 0; } catch { /* Ignore an unfinished media seek. */ }
@@ -100,8 +101,21 @@ function syncMusic() {
   }
   musicTrack = nextTrack;
   activeMusicClip = musicClips[nextTrack];
-  const playback = activeMusicClip.play();
-  playback?.catch(() => {});
+  const attempt = ++musicAttempt;
+  const handleMusicStartFailure = () => {
+    if (attempt !== musicAttempt) return;
+    musicEnabled = false;
+    musicTrack = "";
+    activeMusicClip = null;
+    byId("music").textContent = "Tap for music";
+    byId("music").setAttribute("aria-pressed", "false");
+  };
+  try {
+    const playback = activeMusicClip.play();
+    playback?.catch(handleMusicStartFailure);
+  } catch {
+    handleMusicStartFailure();
+  }
 }
 
 function renderScores() {
@@ -144,6 +158,12 @@ byId("music").addEventListener("click", () => {
   byId("music").setAttribute("aria-pressed", String(musicEnabled));
   syncMusic();
 });
+
+byId("sound").textContent = "Sound on";
+byId("sound").setAttribute("aria-pressed", "true");
+byId("music").textContent = "Music on";
+byId("music").setAttribute("aria-pressed", "true");
+syncMusic();
 
 const crtSettings = [
   ["crtScanlines", "crt-scanlines", true],
