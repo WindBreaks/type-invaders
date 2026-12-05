@@ -1,0 +1,356 @@
+"use strict";
+
+const byId = id => document.getElementById(id);
+const canvas = byId("field");
+const context = canvas.getContext("2d");
+const typing = byId("typing");
+const action = byId("action");
+const words = [
+  "arc ash bit cry dot fly gas ion jet key log map net orb pod ray sun urn vex zap",
+  "atom bolt core drift echo flare glow haze iris jolt kilo lunar mist nova orbit pulse quark rune solar tide ultra vapor warp zenith",
+  "asteroid beacon cipher comet cosmic eclipse flux fusion galaxy gravity meteor nebula photon plasma quantum rocket saturn signal spectrum stellar vortex",
+  "afterglow andromeda antimatter blackhole chronicle constellation equilibrium hyperspace interstellar luminance magnetosphere microgravity supernova trajectory ultraviolet"
+].map(group => group.split(" "));
+
+const background = "#090e18";
+const ink = "#e2edea";
+const green = "#a5f28e";
+const sprites = {
+  ship: ["0001000","0001000","0011100","1011101","1111111","1101011","0100010"],
+  invader: ["0100010","0010100","0111110","1101011","1111111","1011101","1010101"],
+  drone: ["0011100","0111110","1111111","1101011","1111111","0100010","1000001"]
+};
+const wordFont = "16px monospace";
+
+const storageKey = "type-invaders-high-scores";
+let scores = [];
+try {
+  const saved = JSON.parse(localStorage.getItem(storageKey) || "[]");
+  if (Array.isArray(saved)) scores = saved.filter(n => Number.isSafeInteger(n) && n > 0).sort((a,b) => b-a).slice(0,5);
+} catch { /* Storage can be unavailable. */ }
+
+const game = { mode:"ready", score:0, wave:1, lives:3, kills:0, elapsed:0, spawn:0, ship:.5, enemies:[], effects:[], target:null };
+let width, height, previous = 0, sound = false, audio;
+const pad = (value, length = 5) => String(value).padStart(length, "0");
+const defenseY = () => height - 106;
+const shipY = () => height - 65;
+
+function renderScores() {
+  const list = byId("scores");
+  list.replaceChildren();
+  for (let i = 0; i < 5; i++) {
+    const row = document.createElement("li");
+    const score = document.createElement("strong");
+    score.textContent = scores[i] ? pad(scores[i]) : "—";
+    row.append(score);
+    list.append(row);
+  }
+}
+
+function renderHud() {
+  byId("score").textContent = pad(game.score);
+  byId("wave").textContent = pad(game.wave, 2);
+  byId("hull").textContent = Array.from({length:3}, (_, i) => i < game.lives ? "♥" : "♡").join(" ");
+  byId("hull").setAttribute("aria-label", game.lives + " lives");
+}
+
+function playTone(start, end, duration) {
+  if (!sound || !audio) return;
+  const now = audio.currentTime;
+  const oscillator = audio.createOscillator();
+  const volume = audio.createGain();
+  oscillator.type = "triangle";
+  oscillator.frequency.setValueAtTime(start, now);
+  oscillator.frequency.exponentialRampToValueAtTime(end, now + duration);
+  volume.gain.setValueAtTime(.10, now);
+  volume.gain.exponentialRampToValueAtTime(.001, now + duration);
+  oscillator.connect(volume).connect(audio.destination);
+  oscillator.start(now);
+  oscillator.stop(now + duration);
+}
+
+byId("sound").addEventListener("click", () => {
+  if (!window.AudioContext) return;
+  sound = !sound;
+  if (sound) {
+    audio ??= new AudioContext();
+    audio.resume().catch(() => {});
+    playTone(390, 680, .12);
+  }
+  byId("sound").textContent = sound ? "Sound on" : "Sound off";
+  byId("sound").setAttribute("aria-pressed", String(sound));
+});
+
+function resize() {
+  width = Math.min(560, document.documentElement.clientWidth - 16);
+  const oldHeight = height;
+  const oldDefense = defenseY();
+  height = width < 400 ? 350 : 420;
+  canvas.width = width;
+  canvas.height = height;
+  for (const id of ["playfield", "canvasFrame"]) {
+    byId(id).setAttribute("width", width);
+    byId(id).setAttribute("height", height);
+  }
+  byId("wordSlot").setAttribute("x", Math.round((width - typing.offsetWidth) / 2));
+  byId("wordSlot").setAttribute("y", height - 39);
+  if (oldHeight && oldHeight !== height) {
+    for (const enemy of game.enemies) enemy.y *= defenseY() / oldDefense;
+  }
+}
+
+function spawnEnemy() {
+  const tier = Math.min(words.length - 1, Math.floor((game.wave - 1) / 2));
+  const pool = words[tier].filter(word => game.enemies.every(enemy => enemy.word[0] !== word[0]));
+  if (!pool.length) return;
+  const word = pool[Math.floor(Math.random() * pool.length)];
+  game.enemies.push({ word, matched:0, lane:Math.random(), y:42, speed:18 + Math.min(54,game.wave * 4) + Math.random() * 5, drone:Math.random() > .45 });
+  describeEnemies();
+}
+
+function enemyX(enemy) {
+  context.font = wordFont;
+  const margin = Math.min(width / 2, Math.max(44, context.measureText(enemy.word).width / 2 + 18));
+  return margin + enemy.lane * (width - margin * 2);
+}
+
+function removeEnemy(enemy) {
+  game.enemies.splice(game.enemies.indexOf(enemy), 1);
+  describeEnemies();
+}
+
+function describeEnemies() {
+  byId("targets").textContent = game.enemies.map(enemy => enemy.word).join(", ");
+}
+
+function setMode(mode) {
+  game.mode = mode;
+  const running = mode === "running";
+  action.hidden = running;
+  typing.disabled = !running;
+  if (running) {
+    byId("detail").textContent = "Type an invader’s word to fire.";
+    typing.focus({preventScroll:true});
+    return;
+  }
+  byId("detail").textContent = mode === "paused"
+    ? "Paused. Press Esc to resume."
+    : "Game over. Score " + pad(game.score) + " · Wave " + pad(game.wave, 2);
+  action.textContent = mode === "paused" ? "Resume" : "Play again";
+  action.focus({preventScroll:true});
+}
+
+function resetInput() {
+  typing.value = "";
+  updateTarget();
+}
+
+function start() {
+  Object.assign(game,{score:0,wave:1,lives:3,kills:0,elapsed:0,spawn:2.5,ship:.5,enemies:[],effects:[],target:null});
+  resetInput();
+  renderHud();
+  spawnEnemy();
+  setMode("running");
+}
+
+function end() {
+  if (game.score > 0) {
+    scores = [...scores, game.score].sort((a,b) => b-a).slice(0,5);
+    try { localStorage.setItem(storageKey, JSON.stringify(scores)); } catch { /* Keep scores in memory. */ }
+    renderScores();
+  }
+  setMode("over");
+}
+
+function activate() {
+  if (game.mode === "paused") setMode("running");
+  else if (game.mode !== "running") start();
+}
+
+function updateTarget() {
+  const input = typing.value.toLowerCase();
+  game.target = input && game.enemies.find(enemy => enemy.word.startsWith(input[0])) || null;
+  for (const enemy of game.enemies) {
+    const selected = enemy === game.target;
+    let count = 0;
+    while (selected && count < input.length && enemy.word[count] === input[count]) count++;
+    enemy.matched = count;
+  }
+  const match = game.target?.word.startsWith(input);
+  typing.setAttribute("aria-invalid", String(Boolean(input && !match)));
+  return match;
+}
+
+function shoot() {
+  const enemy = game.target;
+  const x = enemyX(enemy);
+  game.effects.push({ x, y:enemy.y, from:game.ship * (width - 38) + 19, time:.36, hit:true });
+  game.score += enemy.word.length * 10 + game.wave * 5;
+  game.kills++;
+  game.wave = 1 + Math.floor(game.kills / 6);
+  removeEnemy(enemy);
+  resetInput();
+  renderHud();
+  playTone(690, 250, .13);
+}
+
+typing.addEventListener("beforeinput", event => {
+  if (["insertFromPaste","insertFromDrop"].includes(event.inputType)) event.preventDefault();
+});
+typing.addEventListener("input", event => {
+  if (game.mode !== "running" || event.isComposing) return;
+  typing.value = typing.value.toLowerCase().replace(/[^a-z]/g, "");
+  if (updateTarget() && typing.value === game.target.word) shoot();
+});
+action.addEventListener("click", activate);
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && ["running","paused"].includes(game.mode)) {
+    event.preventDefault();
+    setMode(game.mode === "running" ? "paused" : "running");
+  } else if (event.key === "Enter" && game.mode !== "running" && (!event.target.closest("button") || event.target === action)) {
+    event.preventDefault();
+    activate();
+  } else if (game.mode === "running" && event.target !== typing && /^[a-z]$/i.test(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    event.preventDefault();
+    typing.focus({preventScroll:true});
+    typing.value += event.key.toLowerCase();
+    if (updateTarget() && typing.value === game.target.word) shoot();
+  }
+});
+canvas.addEventListener("click", () => {
+  if (game.mode === "running") typing.focus({preventScroll:true});
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && game.mode === "running") setMode("paused");
+});
+
+function update(dt) {
+  game.elapsed += dt;
+  game.spawn -= dt;
+  if (game.spawn <= 0 && game.enemies.length < 5) {
+    spawnEnemy();
+    game.spawn = Math.max(.92, 2.8 - game.wave * .19);
+  }
+  for (const enemy of [...game.enemies]) {
+    enemy.y += enemy.speed * dt;
+    if (enemy.y >= defenseY() - 12) {
+      game.effects.push({x:enemyX(enemy), y:defenseY(), time:.36, hit:false});
+      const wasTarget = enemy === game.target;
+      removeEnemy(enemy);
+      if (wasTarget) resetInput();
+      game.lives--;
+      renderHud();
+      playTone(190, 65, .26);
+      if (game.lives === 0) { end(); break; }
+    }
+  }
+  const aim = game.target ? enemyX(game.target) / width : .5;
+  game.ship += (aim - game.ship) * Math.min(1, dt * 8);
+}
+
+function path(points) {
+  context.beginPath();
+  points.forEach(([x, y], index) => {
+    if (index === 0) context.moveTo(x, y);
+    else context.lineTo(x, y);
+  });
+  context.stroke();
+}
+
+function drawSprite(sprite, x, y, color, size) {
+  context.fillStyle = color;
+  for (const [row, pixels] of sprite.entries()) {
+    for (let column = 0; column < pixels.length; column++) {
+      if (pixels[column] === "1") {
+        context.fillRect(Math.round(x + (column - 3.5) * size), Math.round(y + (row - 3.5) * size), size, size);
+      }
+    }
+  }
+}
+
+function drawInvader(enemy) {
+  const x = enemyX(enemy);
+  const y = enemy.y;
+  const selected = enemy === game.target;
+  const sprite = enemy.drone ? sprites.drone : sprites.invader;
+  drawSprite(sprite, x, y, selected ? green : enemy.drone ? "#8cbbf1" : "#c4a1e9", 3);
+  context.strokeStyle = green;
+  context.font = wordFont;
+  const textWidth = context.measureText(enemy.word).width;
+  const left = x - textWidth / 2;
+  context.textAlign = "left";
+  context.fillStyle = background;
+  context.fillRect(left - 4, y + 12, textWidth + 8, 22);
+  context.fillStyle = ink;
+  context.fillText(enemy.word, left, y + 28);
+  if (selected) {
+    context.strokeRect(left - 4, y + 12, textWidth + 8, 22);
+    const accepted = enemy.word.slice(0, enemy.matched);
+    context.fillStyle = green;
+    context.fillText(accepted, left, y + 28);
+    const matchedWidth = context.measureText(accepted).width;
+    path([[left, y + 30], [left + matchedWidth, y + 30]]);
+  }
+}
+
+function draw(dt) {
+  context.fillStyle = background;
+  context.fillRect(0, 0, width, height);
+  context.fillStyle = "#35455c";
+  for (let i = 0; i < 46; i++) {
+    context.fillRect(8 + (i * 137) % (width - 16), 8 + (i * 79) % (height - 16), 1, 1);
+  }
+  context.strokeStyle = "#52647d";
+  context.strokeRect(4.5, 4.5, width - 9, height - 9);
+  context.setLineDash([4, 5]);
+  path([[5, defenseY()], [width - 5, defenseY()]]);
+  context.setLineDash([]);
+
+  if (game.mode === "running") game.enemies.forEach(drawInvader);
+  else {
+    const center = width / 2;
+    const middle = defenseY() / 2;
+    if (game.mode === "ready") drawSprite(sprites.invader, center, middle - 29, "#c4a1e9", 5);
+    context.textAlign = "center";
+    context.fillStyle = ink;
+    context.font = "bold 22px monospace";
+    const titles = {ready:"PRESS START", paused:"PAUSED", over:"GAME OVER"};
+    context.fillText(titles[game.mode], center, middle + 13);
+  }
+  if (game.lives > 0) {
+    drawSprite(sprites.ship, game.ship * (width - 38) + 19, shipY(), green, 4);
+  }
+  for (const effect of game.effects) {
+    effect.time -= dt;
+    const progress = 1 - Math.max(0,effect.time)/.36;
+    context.globalAlpha = 1 - progress;
+    context.strokeStyle = effect.hit ? green : "#f18787";
+    context.lineWidth = 2;
+    context.beginPath();
+    if (effect.hit && progress < .45) {
+      context.moveTo(effect.from, shipY() - 12);
+      context.lineTo(effect.x,effect.y);
+    }
+    const radius = 4 + progress * 33;
+    context.moveTo(effect.x + radius, effect.y);
+    context.arc(effect.x, effect.y, radius, 0, Math.PI * 2);
+    context.stroke();
+    context.lineWidth = 1;
+    context.globalAlpha = 1;
+  }
+  game.effects = game.effects.filter(effect => effect.time > 0);
+}
+
+function frame(now) {
+  const dt = Math.min(.05, (now - (previous || now)) / 1000);
+  previous = now;
+  if (game.mode === "running") update(dt);
+  draw(game.mode === "paused" ? 0 : dt);
+  requestAnimationFrame(frame);
+}
+
+renderScores();
+renderHud();
+resize();
+window.addEventListener("resize", resize);
+requestAnimationFrame(frame);
