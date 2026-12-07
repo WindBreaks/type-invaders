@@ -21,6 +21,13 @@ const powerWords = ["kaleidoscope", "chromosphere", "prismatic", "hyperspectral"
 const feverDuration = 8;
 const diveDuration = 1.8;
 const diveSpace = 40;
+const announcementDuration = 2.2;
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+const starLayers = [
+  {count:36, size:1, speed:8, color:"#24442a"},
+  {count:18, size:1, speed:20, color:"#365e44"},
+  {count:8, size:2, speed:36, color:"#467352"}
+];
 const controls = "Type an invader’s word to fire. Rainbow words boost Fever Dream. Stop red invaders before they hit your ship.";
 const sprites = {
   ship: ["0001000","0001000","0011100","1011101","1111111","1101011","0100010"],
@@ -41,7 +48,7 @@ try {
   if (Array.isArray(saved)) scores = saved.filter(entry => entry && typeof entry.name === "string" && entry.name.trim() && Number.isSafeInteger(entry.score) && entry.score > 0).sort((a,b) => b.score-a.score).slice(0,5);
 } catch { /* Storage can be unavailable. */ }
 
-const game = { mode:"ready", score:0, wave:1, lives:3, kills:0, elapsed:0, spawn:0, enemies:[], effects:[], target:null, charge:0, fever:0, spawnCount:0 };
+const game = { mode:"ready", score:0, wave:1, lives:3, kills:0, elapsed:0, spawn:0, enemies:[], effects:[], target:null, charge:0, fever:0, spawnCount:0, starTime:0, waveAt:-Infinity, feverAt:-Infinity };
 let width, height, previous = 0, sound = true;
 let musicEnabled = true, musicTrack = "", activeMusicClip = null, musicAttempt = 0, nextKeyboardClip = 0, nextClickClip = 0;
 const pad = (value, length = 5) => String(value).padStart(length, "0");
@@ -402,7 +409,7 @@ function resetInput() {
 
 function start() {
   playClip(startGameClip);
-  Object.assign(game,{score:0,wave:1,lives:3,kills:0,elapsed:0,spawn:2.2,enemies:[],effects:[],target:null,charge:0,fever:0,spawnCount:0});
+  Object.assign(game,{score:0,wave:1,lives:3,kills:0,elapsed:0,spawn:2.2,enemies:[],effects:[],target:null,charge:0,fever:0,spawnCount:0, starTime:0, waveAt:-Infinity, feverAt:-Infinity});
   resetInput();
   renderHud();
   spawnEnemy();
@@ -459,12 +466,15 @@ function shoot() {
     game.charge = Math.min(100, game.charge + (enemy.power ? 20 : 8));
     if (game.charge === 100) {
       game.fever = feverDuration;
+      game.feverAt = game.elapsed;
       game.charge = 0;
       byId("detail").textContent = "Fever Dream active. Double points, slower invaders, and +1 second per kill.";
     }
   }
   game.kills++;
-  game.wave = 1 + Math.floor(game.kills / 6);
+  const nextWave = 1 + Math.floor(game.kills / 6);
+  if (nextWave > game.wave) game.waveAt = game.elapsed;
+  game.wave = nextWave;
   removeEnemy(enemy);
   resetInput();
   renderHud();
@@ -519,6 +529,7 @@ document.addEventListener("visibilitychange", () => {
 
 function update(dt) {
   game.elapsed += dt;
+  if (!reducedMotion.matches) game.starTime += dt * (game.fever > 0 ? 1.7 : 1);
   if (game.fever > 0) {
     game.fever = Math.max(0, game.fever - dt);
     if (game.fever === 0) byId("detail").textContent = controls;
@@ -657,13 +668,42 @@ function drawFeverMeter() {
   context.fillRect(left, 30, barWidth * amount, 7);
 }
 
+function drawSpace() {
+  const time = reducedMotion.matches ? 0 : game.starTime;
+  for (const [layerIndex, layer] of starLayers.entries()) {
+    context.fillStyle = layer.color;
+    for (let i = 0; i < layer.count; i++) {
+      const x = 8 + ((i * 137 + layerIndex * 53) % 997) / 997 * (width - 16);
+      const startY = ((i * 79 + layerIndex * 117) % 983) / 983 * (height - 16);
+      const y = 8 + (startY + time * layer.speed) % (height - 16);
+      context.fillRect(Math.floor(x), Math.floor(y), layer.size, layer.size);
+    }
+  }
+}
+
+function drawAnnouncements() {
+  const titles = [
+    {text:"NEXT WAVE " + pad(game.wave, 2), at:game.waveAt, color:green},
+    {text:"FEVER DREAM", at:game.feverAt, color:feverColors[0]}
+  ].filter(title => game.elapsed - title.at < announcementDuration);
+  context.textAlign = "center";
+  context.font = 'bold 28px "Press Start 2P", monospace';
+  for (const [index, title] of titles.entries()) {
+    const age = game.elapsed - title.at;
+    const fade = reducedMotion.matches ? 1 : Math.min(1, age / .16, (announcementDuration - age) / .65);
+    const offset = reducedMotion.matches ? 0 : 10 * age / announcementDuration;
+    context.globalAlpha = .25 * fade;
+    context.fillStyle = title.color;
+    context.fillText(title.text, width / 2, defenseY() * .48 + (index - (titles.length - 1) / 2) * 43 - offset, width - 40);
+  }
+  context.globalAlpha = 1;
+}
+
 function draw(dt) {
   context.fillStyle = background;
   context.fillRect(0, 0, width, height);
-  context.fillStyle = "#24442a";
-  for (let i = 0; i < 46; i++) {
-    context.fillRect(8 + (i * 137) % (width - 16), 8 + (i * 79) % (height - 16), 1, 1);
-  }
+  drawSpace();
+  if (game.mode === "running") drawAnnouncements();
   context.strokeStyle = "#456c4a";
   context.strokeRect(4.5, 4.5, width - 9, height - 9);
   const diving = game.enemies.some(enemy => enemy.dive > 0);
