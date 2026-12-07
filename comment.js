@@ -66,8 +66,12 @@ if (commentForm && commentInput) commentForm.addEventListener("submit", function
         return;
     }
 
-    // Use the same session created by auth.js after a successful login.
-    const username = sessionStorage.getItem(COMMENT_SESSION_KEY) || "Guest";
+    // NEW: Require a registered login before accepting a comment.
+    const username = sessionStorage.getItem(COMMENT_SESSION_KEY);
+    if (!username) {
+        window.alert("You need to register first to post a comment.");
+        return;
+    }
 
     const comments = getComments();
 

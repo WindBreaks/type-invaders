@@ -23,10 +23,15 @@ const sprites = {
 const wordFont = "14px 'Press Start 2P', monospace";
 
 const storageKey = "type-invaders-high-scores";
+// NEW: Read the same account session key that auth.js sets after login.
+const leaderboardSessionKey = "type-invaders-session";
+// NEW: Store each player's personal bests alongside the existing profile records.
+const playerProfilePrefix = "type-invaders-profile-";
 let scores = [];
 try {
   const saved = JSON.parse(localStorage.getItem(storageKey) || "[]");
-  if (Array.isArray(saved)) scores = saved.filter(n => Number.isSafeInteger(n) && n > 0).sort((a,b) => b-a).slice(0,5);
+  // NEW: Keep only named account scores; older guest and number-only entries are excluded.
+  if (Array.isArray(saved)) scores = saved.filter(entry => entry && typeof entry.name === "string" && entry.name.trim() && Number.isSafeInteger(entry.score) && entry.score > 0).sort((a,b) => b.score-a.score).slice(0,5);
 } catch { /* Storage can be unavailable. */ }
 
 const game = { mode:"ready", score:0, wave:1, lives:3, kills:0, elapsed:0, spawn:0, ship:.5, enemies:[], effects:[], target:null };
@@ -35,6 +40,83 @@ let musicEnabled = true, musicTrack = "", activeMusicClip = null, musicAttempt =
 const pad = (value, length = 5) => String(value).padStart(length, "0");
 const defenseY = () => height - 106;
 const shipY = () => height - 65;
+
+// NEW: Track score updates from other tabs of this site on the same browser profile.
+const liveChatEntries = new Map();
+const liveChatTabKey = "type-invaders-live-chat-tab";
+let liveChatTabId = sessionStorage.getItem(liveChatTabKey);
+if (!liveChatTabId) {
+  liveChatTabId = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
+  sessionStorage.setItem(liveChatTabKey, liveChatTabId);
+}
+const liveChatChannel = "BroadcastChannel" in window ? new BroadcastChannel("type-invaders-live-scores") : null;
+
+// NEW: Render recent gameplay announcements as chat-style text messages.
+function renderLiveChat() {
+  const list = byId("liveChatList");
+  if (!list) return;
+  list.replaceChildren();
+  const entries = [...liveChatEntries.values()].filter(entry => Date.now() - entry.updatedAt < 20000).sort((a, b) => a.updatedAt - b.updatedAt).slice(-30);
+  for (const entry of entries) {
+    const item = document.createElement("li");
+    item.textContent = entry.message;
+    list.append(item);
+  }
+}
+
+// NEW: Remove chat announcements and refresh the panel once they have been visible for 10 seconds.
+setInterval(() => {
+  const cutoff = Date.now() - 10000;
+  let removedMessage = false;
+  for (const [messageId, entry] of liveChatEntries) {
+    if (entry.updatedAt <= cutoff) {
+      liveChatEntries.delete(messageId);
+      removedMessage = true;
+    }
+  }
+  if (removedMessage) renderLiveChat();
+}, 1000);
+
+// NEW: Apply score updates received from sibling tabs, excluding this tab's own broadcast.
+function receiveLiveChatUpdate(entry) {
+  if (!entry || !entry.messageId || entry.tabId === liveChatTabId || typeof entry.message !== "string") return;
+  if (liveChatEntries.has(entry.messageId)) return;
+  liveChatEntries.set(entry.messageId, entry);
+  renderLiveChat();
+}
+
+// NEW: Send this tab's current score and receive live score messages from other tabs.
+if (liveChatChannel) liveChatChannel.addEventListener("message", event => receiveLiveChatUpdate(event.data));
+window.addEventListener("storage", event => {
+  if (event.key !== "type-invaders-live-score-message" || !event.newValue) return;
+  try { receiveLiveChatUpdate(JSON.parse(event.newValue)); } catch { /* Ignore an invalid cross-tab message. */ }
+});
+
+// NEW: Publish a start, timed score, or game-over message to every other local tab.
+function publishLiveChatMessage(kind) {
+  const name = sessionStorage.getItem(leaderboardSessionKey) || "Guest";
+  const message = kind === "start"
+    ? name + " start playing!"
+    : kind === "lost"
+      ? name + " died with " + game.score + " scores!"
+      : name + " got " + game.score + " scores";
+  const entry = {
+    messageId: liveChatTabId + "-" + Date.now() + "-" + Math.random(),
+    tabId: liveChatTabId,
+    message,
+    updatedAt: Date.now()
+  };
+  liveChatEntries.set(entry.messageId, entry);
+  while (liveChatEntries.size > 30) liveChatEntries.delete(liveChatEntries.keys().next().value);
+  renderLiveChat();
+  if (liveChatChannel) liveChatChannel.postMessage(entry);
+  try { localStorage.setItem("type-invaders-live-score-message", JSON.stringify(entry)); } catch { /* BroadcastChannel remains available when storage is blocked. */ }
+}
+
+// NEW: Post the current score every 20 seconds while gameplay is active in this tab.
+setInterval(() => {
+  if (game.mode === "running") publishLiveChatMessage("score");
+}, 20000);
 
 function createAudioClip(path, volume, loop = false, preload = "none") {
   const clip = new Audio();
@@ -123,12 +205,61 @@ function renderScores() {
   list.replaceChildren();
   for (let i = 0; i < 5; i++) {
     const row = document.createElement("li");
-    const score = document.createElement("strong");
-    score.textContent = scores[i] ? pad(scores[i]) : "—";
-    row.append(score);
+    // NEW: Show each registered player's name beside their saved score.
+    row.textContent = scores[i] ? scores[i].name + " : " + pad(scores[i].score) : "—";
     list.append(row);
   }
 }
+
+// NEW: Use a separate local profile for each registered account and one for Guest.
+function getPlayerProfileKey() {
+  const username = sessionStorage.getItem(leaderboardSessionKey);
+  return playerProfilePrefix + (username ? "user-" + username.toLowerCase() : "guest");
+}
+
+// NEW: Load validated personal bests while retaining any other saved profile fields.
+function getPlayerProfile() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(getPlayerProfileKey()) || "{}");
+    if (saved && typeof saved === "object" && !Array.isArray(saved)) {
+      return {
+        ...saved,
+        highestScore: Number.isSafeInteger(saved.highestScore) && saved.highestScore >= 0 ? saved.highestScore : 0,
+        highestWave: Number.isSafeInteger(saved.highestWave) && saved.highestWave > 0 ? saved.highestWave : 1
+      };
+    }
+  } catch { /* Use default profile values if stored data is unavailable. */ }
+  return { highestScore: 0, highestWave: 1 };
+}
+
+// NEW: Save personal bests for the current player after a game ends.
+function savePlayerProfile() {
+  const profile = getPlayerProfile();
+  profile.highestScore = Math.max(profile.highestScore, game.score);
+  profile.highestWave = Math.max(profile.highestWave, game.wave);
+  try {
+    localStorage.setItem(getPlayerProfileKey(), JSON.stringify(profile));
+  } catch { /* Keep the completed game playable if profile storage is unavailable. */ }
+}
+
+// NEW: Refresh the profile dialog from the logged-in account or Guest's saved record.
+function renderPlayerProfile() {
+  const username = sessionStorage.getItem(leaderboardSessionKey);
+  const profile = getPlayerProfile();
+  byId("profileDialogName").textContent = username || "Guest";
+  byId("profileHighscore").textContent = pad(profile.highestScore);
+  byId("profileHighestWave").textContent = pad(profile.highestWave, 2);
+}
+
+// NEW: Open and close the profile dialog from the player name button.
+byId("accountName").addEventListener("click", () => {
+  renderPlayerProfile();
+  byId("profileDialog").showModal();
+});
+byId("closeProfile").addEventListener("click", () => byId("profileDialog").close());
+byId("profileDialog").addEventListener("click", event => {
+  if (event.target === byId("profileDialog")) byId("profileDialog").close();
+});
 
 function renderHud() {
   byId("score").textContent = pad(game.score);
@@ -258,11 +389,19 @@ function start() {
   renderHud();
   spawnEnemy();
   setMode("running");
+  // NEW: Announce when a player starts a new game.
+  publishLiveChatMessage("start");
 }
 
 function end() {
-  if (game.score > 0) {
-    scores = [...scores, game.score].sort((a,b) => b-a).slice(0,5);
+  // NEW: Announce the player's final score when the game ends after losing their lives.
+  publishLiveChatMessage("lost");
+  // NEW: Update personal bests for any player, including Guest, separately from the leaderboard.
+  savePlayerProfile();
+  // NEW: Only save leaderboard entries when a registered account is logged in.
+  const username = sessionStorage.getItem(leaderboardSessionKey);
+  if (game.score > 0 && username) {
+    scores = [...scores, { name: username, score: game.score }].sort((a,b) => b.score-a.score).slice(0,5);
     try { localStorage.setItem(storageKey, JSON.stringify(scores)); } catch { /* Keep scores in memory. */ }
     renderScores();
   }

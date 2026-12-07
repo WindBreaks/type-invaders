@@ -553,8 +553,8 @@ const currentUser = sessionStorage.getItem(SESSION_KEY);
 
 if (accountName) {
 
-    accountName.textContent =
-        "Player: " + (currentUser || "Guest");
+    // NEW: Update only the clickable name; the static Player label stays outside the button.
+    accountName.textContent = currentUser || "Guest";
 }
 
 const loginLink = document.getElementById("loginLink");

@@ -18,11 +18,23 @@
 <main>
   <header><h1>Type Invaders <small>· Typing Arcade</small></h1></header>
   <nav class="account-bar" aria-label="Account">
-    <strong id="accountName">Player: Guest</strong>
+    <!-- NEW: Make the current player name open their profile stats. -->
+    <!-- NEW: Keep the Player label outside the clickable profile-name button. -->
+    <span>Player: </span><button id="accountName" class="profile-name-button" type="button" aria-haspopup="dialog" aria-controls="profileDialog">Guest</button>
     <a id="loginLink" href="login.html">Login</a>
     <a id="registerLink" href="register.html">Register</a>
     <button id="logout" type="button" hidden>Log out</button>
   </nav>
+  <!-- NEW: Show the selected player's name and saved game records in a profile dialog. -->
+  <dialog id="profileDialog" class="profile-dialog" aria-labelledby="profileDialogName">
+    <button id="closeProfile" class="profile-close" type="button" aria-label="Close profile">×</button>
+    <h2 id="profileDialogName">Guest</h2>
+    <p class="profile-stats">
+      <span><strong>Highscore:</strong> <span id="profileHighscore">00000</span></span>
+      <span aria-hidden="true">·</span>
+      <span><strong>Highest wave:</strong> <span id="profileHighestWave">01</span></span>
+    </p>
+  </dialog>
   <section aria-label="Game">
     <p>Score <strong id="score">00000</strong> · Wave <strong id="wave">01</strong> · <strong id="hull" aria-label="3 lives">♥ ♥ ♥</strong></p>
     <div class="screen-shell">
@@ -65,5 +77,11 @@
     <ul id="commentList" aria-live="polite"></ul>
   </section>
 </main>
+<!-- NEW: Reserve the right-side margin for same-browser live player score updates. -->
+<aside id="liveChatPanel" class="live-chat-panel" aria-labelledby="liveChatHeading">
+  <h2 id="liveChatHeading">Live chat</h2>
+  <p class="live-chat-note">Players in other tabs on this device</p>
+  <ul id="liveChatList" aria-live="polite"></ul>
+</aside>
 </body>
 </html>
