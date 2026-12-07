@@ -37,21 +37,24 @@
   </dialog>
   <section aria-label="Game">
     <p>Score <strong id="score">00000</strong> · Wave <strong id="wave">01</strong> · <strong id="hull" aria-label="3 lives">♥ ♥ ♥</strong></p>
-    <div class="screen-shell">
+    <div id="screenShell" class="screen-shell">
       <svg id="playfield" width="560" height="420" aria-label="Game playfield">
         <foreignObject id="canvasFrame" width="560" height="420">
           <canvas id="field" width="560" height="420" role="img" aria-label="Space shooter playfield" aria-describedby="targets"></canvas>
         </foreignObject>
-        <foreignObject id="wordSlot" x="177" y="381" width="206" height="30">
+        <foreignObject id="wordSlot" x="177" y="370" width="206" height="24">
           <input id="typing" type="text" aria-label="Type an invader’s word" size="16" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type the word" disabled>
         </foreignObject>
+        <foreignObject id="detailSlot" x="0" y="399" width="560" height="18">
+          <div id="detail" role="status">Type to fire. Rainbow words trigger Fever Dream; red invaders dive fast.</div>
+        </foreignObject>
       </svg>
+      <div class="fever-overlay" aria-hidden="true"></div>
     </div>
     <p id="targets" hidden></p>
     <p>
       <button id="action">Start</button>
     </p>
-    <p id="detail" role="status">Type an invader’s word to fire. Rainbow words boost Fever Dream. Stop red invaders before they hit your ship.</p>
     <p><kbd>Enter</kbd> start · <kbd>Esc</kbd> pause / resume</p>
     <div class="game-settings" aria-label="Game settings">
       <details class="settings-popup sound-settings">
@@ -86,10 +89,11 @@
     <ul id="commentList" aria-live="polite"></ul>
   </section>
 </main>
-<!-- NEW: Reserve the right-side margin for same-browser live player score updates. -->
-<aside id="liveChatPanel" class="live-chat-panel" aria-labelledby="liveChatHeading">
-  <h2 id="liveChatHeading">Live chat</h2>
-  <p class="live-chat-note">Players in other tabs on this device</p>
+<!-- Temporary score toasts rise in both side lanes on wide screens. -->
+<aside id="liveChatLeftPanel" class="live-chat-panel live-chat-panel-left" aria-label="Live score updates, left side">
+  <ul id="liveChatLeftList" aria-live="off"></ul>
+</aside>
+<aside id="liveChatPanel" class="live-chat-panel live-chat-panel-right" aria-label="Live score updates">
   <ul id="liveChatList" aria-live="polite"></ul>
 </aside>
 </body>

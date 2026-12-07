@@ -249,60 +249,101 @@ header {
   font-size: .65rem;
 }
 
-/* NEW: Place the local live score chat in the open right margin on wide screens. */
+/* Keep the live chat containers invisible; only short-lived messages are shown. */
 .live-chat-panel {
+  --live-chat-width: min(230px, calc((100vw - 740px) / 2 - 16px));
   position: fixed;
-  top: 50%;
-  right: clamp(16px, 3vw, 48px);
-  width: min(260px, 22vw);
-  max-height: min(60vh, 420px);
-  overflow: auto;
-  transform: translateY(-50%);
-  padding: 14px;
-  border: 1px solid var(--line);
-  background: rgb(7 20 11 / 94%);
+  bottom: 12vh;
+  width: var(--live-chat-width);
+  height: min(300px, 42vh);
+  overflow: visible;
   color: var(--text);
   font-size: .58rem;
   line-height: 1.8;
+  pointer-events: none;
+  z-index: 3;
 }
 
-/* NEW: Match the chat heading to the game's existing accent palette. */
-.live-chat-panel h2 {
-  margin: 0 0 8px;
-  color: var(--amber);
-  font-size: .7rem;
+.live-chat-panel-left {
+  left: max(12px, calc((100vw - 700px) / 2 - var(--live-chat-width) - 16px));
 }
 
-/* NEW: Explain the local scope of score sharing beside the chat. */
-.live-chat-note {
-  margin: 0 0 10px;
-  color: var(--muted);
-  font-size: .52rem;
+.live-chat-panel-right {
+  right: max(12px, calc((100vw - 700px) / 2 - var(--live-chat-width) - 16px));
 }
 
-/* NEW: Format the live score feed as a compact list. */
-#liveChatList {
-  display: grid;
-  gap: 7px;
+/* Anchor each temporary message at the bottom of its side lane. */
+#liveChatList,
+#liveChatLeftList {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 9px;
   margin: 0;
   padding: 0;
+  overflow: visible;
   list-style: none;
 }
 
-#liveChatList li {
-  padding: 7px;
-  border: 1px solid var(--line);
+#liveChatList li,
+#liveChatLeftList li {
+  padding: 9px 10px;
+  border: 1px solid #456c4a;
+  background: rgb(7 20 11 / 94%);
+  box-shadow: 0 0 16px rgb(114 229 141 / 12%);
   overflow-wrap: anywhere;
+  animation: live-chat-float-up 5s ease-out both;
 }
 
-/* NEW: Stack the chat below the game when there is not enough room beside it. */
-@media (max-width: 1100px) {
-  .live-chat-panel {
-    position: static;
-    width: min(100% - 32px, 700px);
-    max-height: 240px;
-    margin: 18px auto;
-    transform: none;
+@keyframes live-chat-float-up {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+  10% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(-90px);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-165px);
+  }
+}
+
+/* Use one centered toast lane on narrower screens. */
+@media (max-width: 1050px) {
+  #liveChatLeftPanel {
+    display: none;
+  }
+
+  #liveChatPanel {
+    --live-chat-width: min(300px, calc(100vw - 24px));
+    right: 12px;
+    bottom: 14px;
+    height: min(230px, 34vh);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen-shell.fever-active {
+    animation: none;
+  }
+
+  .fever-overlay::before,
+  .fever-overlay::after {
+    animation: none;
+  }
+
+  #liveChatList li,
+  #liveChatLeftList li {
+    animation: none;
+    opacity: 1;
   }
 }
 
@@ -316,6 +357,24 @@ header {
 
 .auth-container {
   padding-top: 64px;
+}
+
+.password-visibility {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: .62rem;
+  line-height: 1.6;
+  cursor: pointer;
+}
+
+.password-visibility input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--mint);
 }
 
 .auth-music-button {
@@ -419,6 +478,64 @@ body.crt-glow .screen-shell {
   box-shadow: 0 0 10px rgb(168 255 145 / 18%), 0 0 28px rgb(114 229 141 / 17%);
 }
 
+.fever-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .2s ease;
+  background: radial-gradient(ellipse at center, transparent 28%, rgb(113 246 255 / 10%) 62%, rgb(255 118 221 / 15%) 100%);
+}
+
+.fever-overlay::before,
+.fever-overlay::after {
+  position: absolute;
+  inset: -35% -45%;
+  content: "";
+  mask-image: linear-gradient(90deg, black, transparent 34%, transparent 66%, black);
+}
+
+.fever-overlay::before {
+  background: repeating-linear-gradient(
+    112deg,
+    transparent 0 54px,
+    rgb(255 118 221 / 34%) 55px 57px,
+    transparent 58px 95px
+  );
+  animation: fever-speed-lines .42s linear infinite;
+}
+
+.fever-overlay::after {
+  background: repeating-linear-gradient(
+    68deg,
+    transparent 0 78px,
+    rgb(113 246 255 / 29%) 79px 81px,
+    transparent 82px 132px
+  );
+  animation: fever-speed-lines .58s linear infinite reverse;
+}
+
+.screen-shell.fever-active .fever-overlay {
+  opacity: 1;
+}
+
+.screen-shell.fever-active {
+  box-shadow: 0 0 0 2px rgb(113 246 255 / 45%), 0 0 34px rgb(255 118 221 / 28%);
+  animation: hyperdrive-engage .48s ease-out;
+}
+
+@keyframes fever-speed-lines {
+  from { transform: translate3d(-4%, 0, 0); }
+  to { transform: translate3d(4%, 0, 0); }
+}
+
+@keyframes hyperdrive-engage {
+  0% { transform: scale(1.035); filter: brightness(1.55) saturate(1.7); }
+  100% { transform: scale(1); filter: brightness(1.05) saturate(1.25); }
+}
+
 #typing {
   display: block;
   width: 100%;
@@ -459,6 +576,12 @@ body.crt-glow .screen-shell {
   box-shadow: 0 0 13px rgb(255 126 174 / 34%);
 }
 
+.screen-shell.fever-active #typing {
+  border-color: var(--cyan);
+  background: rgb(9 24 12 / 78%);
+  box-shadow: 0 0 16px rgb(113 246 255 / 36%);
+}
+
 section > p:nth-of-type(2) {
   margin: 17px 0 12px;
 }
@@ -494,11 +617,18 @@ summary:focus-visible {
 }
 
 #detail {
-  min-height: 1.4em;
-  margin: 0 0 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0 4px;
   color: var(--amber);
-  font-size: .9rem;
+  font-size: 7px;
+  line-height: 1.25;
   text-align: center;
+  pointer-events: none;
 }
 
 section > p:last-of-type {
@@ -592,7 +722,47 @@ summary {
 }
 
 #scores li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   padding: 4px 0;
+}
+
+.leaderboard-record {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+#scores .leaderboard-like {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 54px;
+  min-height: 34px;
+  margin: 0;
+  padding: 4px 8px;
+  border-color: #7caf58;
+  color: var(--mint);
+  font-size: .62rem;
+  letter-spacing: .04em;
+  white-space: nowrap;
+}
+
+.leaderboard-heart {
+  font-family: Arial, sans-serif;
+  font-size: 1.3rem;
+  line-height: 1;
+}
+
+#scores .leaderboard-like[aria-pressed="true"] {
+  border-color: var(--pink);
+  background: #251017;
+  color: var(--pink);
 }
 
 #scores strong {

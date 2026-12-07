@@ -19,7 +19,7 @@ const danger = "#ff526d";
 const feverColors = ["#ff76dd", "#ffe67e", "#71f6ff"];
 const powerWords = ["kaleidoscope", "chromosphere", "prismatic", "hyperspectral"];
 const feverDuration = 8;
-const controls = "Type an invader’s word to fire. Rainbow words boost Fever Dream. Stop red invaders before they hit your ship.";
+const controls = "Type to fire. Rainbow words trigger Fever Dream; red invaders dive fast.";
 const sprites = {
   ship: ["0001000","0001000","0011100","1011101","1111111","1101011","0100010"],
   invader: ["0100010","0010100","0111110","1101011","1111111","1011101","1010101"],
@@ -38,13 +38,35 @@ try {
   // NEW: Keep only named account scores; older guest and number-only entries are excluded.
   if (Array.isArray(saved)) scores = saved.filter(entry => entry && typeof entry.name === "string" && entry.name.trim() && Number.isSafeInteger(entry.score) && entry.score > 0).sort((a,b) => b.score-a.score).slice(0,5);
 } catch { /* Storage can be unavailable. */ }
+if (!scores.length) {
+  scores = [{ name: "Sample Pilot", score: 1200 }];
+  try { localStorage.setItem(storageKey, JSON.stringify(scores)); } catch { /* Keep the sample row in memory. */ }
+}
+
+const leaderboardLikesStorageKey = "type-invaders-leaderboard-likes";
+function readLeaderboardLikes() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(leaderboardLikesStorageKey) || "{}");
+    if (saved && typeof saved === "object" && !Array.isArray(saved)) {
+      return Object.fromEntries(Object.entries(saved)
+        .filter(([, voters]) => Array.isArray(voters))
+        .map(([name, voters]) => [name, voters.filter(voter => typeof voter === "string")]));
+    }
+  } catch { /* Start with no likes if storage is unavailable. */ }
+  return {};
+}
+
+function currentLikeVoter() {
+  const username = sessionStorage.getItem(leaderboardSessionKey);
+  return username ? "user:" + username.toLowerCase() : "guest";
+}
 
 const game = { mode:"ready", score:0, wave:1, lives:3, kills:0, elapsed:0, spawn:0, ship:.5, enemies:[], effects:[], target:null, charge:0, fever:0, spawnCount:0 };
 let width, height, previous = 0, sound = true;
 let musicEnabled = true, musicTrack = "", activeMusicClip = null, musicAttempt = 0, nextKeyboardClip = 0, nextClickClip = 0;
 const pad = (value, length = 5) => String(value).padStart(length, "0");
 const defenseY = () => height - 106;
-const shipY = () => height - 65;
+const shipY = () => height - 85;
 const shipX = () => game.ship * (width - 38) + 19;
 
 // NEW: Track score updates from other tabs of this site on the same browser profile.
@@ -57,30 +79,25 @@ if (!liveChatTabId) {
 }
 const liveChatChannel = "BroadcastChannel" in window ? new BroadcastChannel("type-invaders-live-scores") : null;
 
-// NEW: Render recent gameplay announcements as chat-style text messages.
-function renderLiveChat() {
-  const list = byId("liveChatList");
-  if (!list) return;
-  list.replaceChildren();
-  const entries = [...liveChatEntries.values()].filter(entry => Date.now() - entry.updatedAt < 20000).sort((a, b) => a.updatedAt - b.updatedAt).slice(-30);
-  for (const entry of entries) {
+// Show each incoming score update as a short-lived floating toast.
+function renderLiveChat(entry) {
+  const lists = [byId("liveChatLeftList"), byId("liveChatList")].filter(Boolean);
+  if (!lists.length) return;
+  for (const list of lists) {
     const item = document.createElement("li");
+    item.className = "live-chat-float-up";
     item.textContent = entry.message;
     list.append(item);
+    window.setTimeout(() => item.remove(), 5000);
   }
 }
 
-// NEW: Remove chat announcements and refresh the panel once they have been visible for 10 seconds.
+// Keep message IDs briefly so duplicate BroadcastChannel/storage events are ignored.
 setInterval(() => {
   const cutoff = Date.now() - 10000;
-  let removedMessage = false;
   for (const [messageId, entry] of liveChatEntries) {
-    if (entry.updatedAt <= cutoff) {
-      liveChatEntries.delete(messageId);
-      removedMessage = true;
-    }
+    if (entry.updatedAt <= cutoff) liveChatEntries.delete(messageId);
   }
-  if (removedMessage) renderLiveChat();
 }, 1000);
 
 // NEW: Apply score updates received from sibling tabs, excluding this tab's own broadcast.
@@ -88,7 +105,7 @@ function receiveLiveChatUpdate(entry) {
   if (!entry || !entry.messageId || entry.tabId === liveChatTabId || typeof entry.message !== "string") return;
   if (liveChatEntries.has(entry.messageId)) return;
   liveChatEntries.set(entry.messageId, entry);
-  renderLiveChat();
+  renderLiveChat(entry);
 }
 
 // NEW: Send this tab's current score and receive live score messages from other tabs.
@@ -114,7 +131,7 @@ function publishLiveChatMessage(kind) {
   };
   liveChatEntries.set(entry.messageId, entry);
   while (liveChatEntries.size > 30) liveChatEntries.delete(liveChatEntries.keys().next().value);
-  renderLiveChat();
+  renderLiveChat(entry);
   if (liveChatChannel) liveChatChannel.postMessage(entry);
   try { localStorage.setItem("type-invaders-live-score-message", JSON.stringify(entry)); } catch { /* BroadcastChannel remains available when storage is blocked. */ }
 }
@@ -209,10 +226,51 @@ function syncMusic() {
 function renderScores() {
   const list = byId("scores");
   list.replaceChildren();
+  const likes = readLeaderboardLikes();
+  const voter = currentLikeVoter();
   for (let i = 0; i < 5; i++) {
     const row = document.createElement("li");
-    // NEW: Show each registered player's name beside their saved score.
-    row.textContent = scores[i] ? scores[i].name + " : " + pad(scores[i].score) : "—";
+    const entry = scores[i];
+    if (!entry) {
+      row.textContent = "—";
+      list.append(row);
+      continue;
+    }
+
+    const record = document.createElement("span");
+    record.className = "leaderboard-record";
+    const name = document.createElement("span");
+    name.textContent = entry.name;
+    const score = document.createElement("strong");
+    score.textContent = pad(entry.score);
+    record.append(name, document.createTextNode(" · "), score);
+
+    const playerKey = entry.name.toLowerCase();
+    const voters = likes[playerKey] || [];
+    const liked = voters.includes(voter);
+    const likeButton = document.createElement("button");
+    likeButton.type = "button";
+    likeButton.className = "leaderboard-like";
+    likeButton.setAttribute("aria-pressed", String(liked));
+    likeButton.setAttribute("aria-label", (liked ? "Unlike " : "Like ") + entry.name);
+    const heart = document.createElement("span");
+    heart.className = "leaderboard-heart";
+    heart.setAttribute("aria-hidden", "true");
+    heart.textContent = liked ? "♥" : "♡";
+    const likeCount = document.createElement("span");
+    likeCount.textContent = voters.length;
+    likeButton.append(heart, likeCount);
+    likeButton.addEventListener("click", () => {
+      const updated = readLeaderboardLikes();
+      const current = updated[playerKey] || [];
+      updated[playerKey] = current.includes(voter)
+        ? current.filter(existing => existing !== voter)
+        : [...current, voter];
+      try { localStorage.setItem(leaderboardLikesStorageKey, JSON.stringify(updated)); } catch { /* Keep this click local if storage is unavailable. */ }
+      renderScores();
+    });
+
+    row.append(record, likeButton);
     list.append(row);
   }
 }
@@ -335,7 +393,9 @@ function resize() {
     byId(id).setAttribute("height", height);
   }
   byId("wordSlot").setAttribute("x", Math.round((width - typing.offsetWidth) / 2));
-  byId("wordSlot").setAttribute("y", height - 39);
+  byId("wordSlot").setAttribute("y", height - 50);
+  byId("detailSlot").setAttribute("y", height - 21);
+  byId("detailSlot").setAttribute("width", width);
   if (oldHeight && oldHeight !== height) {
     for (const enemy of game.enemies) enemy.y *= defenseY() / oldDefense;
   }
@@ -375,6 +435,7 @@ function describeEnemies() {
 function setMode(mode) {
   game.mode = mode;
   syncMusic();
+  byId("screenShell").classList.toggle("fever-active", mode === "running" && game.fever > 0);
   const running = mode === "running";
   action.hidden = running;
   typing.disabled = !running;
@@ -454,6 +515,7 @@ function shoot() {
       game.fever = feverDuration;
       game.charge = 0;
       byId("detail").textContent = "Fever Dream active. Double points and slower invaders.";
+      byId("screenShell").classList.add("fever-active");
     }
   }
   game.kills++;
@@ -514,7 +576,10 @@ function update(dt) {
   game.elapsed += dt;
   if (game.fever > 0) {
     game.fever = Math.max(0, game.fever - dt);
-    if (game.fever === 0) byId("detail").textContent = controls;
+    if (game.fever === 0) {
+      byId("detail").textContent = controls;
+      byId("screenShell").classList.remove("fever-active");
+    }
   }
   const movement = dt * (game.fever > 0 ? .55 : 1);
   game.spawn -= dt;
@@ -546,7 +611,7 @@ function update(dt) {
     }
   }
   const aim = game.target ? (enemyX(game.target) - 19) / (width - 38) : .5;
-  game.ship += (aim - game.ship) * Math.min(1, dt * 8);
+  game.ship += (aim - game.ship) * Math.min(1, dt * (game.fever > 0 ? 15 : 8));
 }
 
 function path(points) {
@@ -630,6 +695,29 @@ function drawFeverMeter() {
   context.fillRect(left, 30, barWidth * amount, 7);
 }
 
+function drawTurboExhaust() {
+  if (game.fever <= 0 || game.mode !== "running" || game.lives <= 0) return;
+  const x = shipX();
+  const originY = shipY() + 12;
+  const pulse = 10 + (Math.sin(game.elapsed * 46) + 1) * 4;
+  context.save();
+  context.globalCompositeOperation = "lighter";
+  for (const [offset, length, halfWidth] of [[-8, pulse * .7, 2], [0, pulse, 3.5], [8, pulse * .7, 2]]) {
+    const flame = context.createLinearGradient(x + offset, originY, x + offset, originY + length);
+    flame.addColorStop(0, feverColors[2]);
+    flame.addColorStop(.42, feverColors[0]);
+    flame.addColorStop(1, "rgba(255, 230, 126, 0)");
+    context.fillStyle = flame;
+    context.beginPath();
+    context.moveTo(x + offset - halfWidth, originY);
+    context.lineTo(x + offset, originY + length);
+    context.lineTo(x + offset + halfWidth, originY);
+    context.closePath();
+    context.fill();
+  }
+  context.restore();
+}
+
 function draw(dt) {
   context.fillStyle = background;
   context.fillRect(0, 0, width, height);
@@ -664,6 +752,7 @@ function draw(dt) {
     context.fillText(titles[game.mode], center, middle + 13);
   }
   if (game.lives > 0) {
+    drawTurboExhaust();
     drawSprite(sprites.ship, shipX(), shipY(), game.fever > 0 ? feverColors[2] : green, 4);
   }
   for (const effect of game.effects) {

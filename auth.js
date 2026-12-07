@@ -121,6 +121,58 @@ function generateSalt() {
     return btoa(String.fromCharCode(...salt));
 }
 
+// Create a local demo account on the login and registration pages for testing.
+const TEST_ADMIN_USERNAME = "admin";
+const TEST_ADMIN_PASSWORD = "Admin123!";
+
+async function ensureTestAdmin() {
+
+    if (!window.crypto?.subtle) return;
+
+    const isAdmin = user => user && typeof user.username === "string" &&
+        user.username.toLowerCase() === TEST_ADMIN_USERNAME;
+
+    if (getUsers().some(isAdmin)) return;
+
+    try {
+        const salt = generateSalt();
+        const passwordHash = await hashPassword(TEST_ADMIN_PASSWORD, salt);
+        const users = getUsers();
+
+        // Recheck after hashing in case another tab registered the same name.
+        if (users.some(isAdmin)) return;
+
+        users.push({
+            username: TEST_ADMIN_USERNAME,
+            salt,
+            password: passwordHash,
+            role: "admin"
+        });
+
+        localStorage.setItem(USERS_KEY, JSON.stringify(users));
+    } catch {
+        // Keep the login and registration forms usable if storage is unavailable.
+    }
+}
+
+const authPageHasForm = Boolean(
+    document.getElementById("loginForm") ||
+    document.getElementById("registerForm")
+);
+const testAdminReady = authPageHasForm ? ensureTestAdmin() : Promise.resolve();
+
+// Let players reveal one or more password fields while filling out an auth form.
+document.querySelectorAll("[data-password-targets]").forEach(toggle => {
+    const fieldIds = toggle.dataset.passwordTargets.split(",");
+
+    toggle.addEventListener("change", () => {
+        for (const id of fieldIds) {
+            const field = document.getElementById(id.trim());
+            if (field) field.type = toggle.checked ? "text" : "password";
+        }
+    });
+});
+
 
 // =========================================
 // USER REGISTRATION
@@ -140,10 +192,18 @@ const registerForm = document.getElementById("registerForm");
 
 if (registerForm) {
 
+    registerForm.addEventListener("reset", () => {
+        for (const id of ["password", "confirmPassword"]) {
+            const field = document.getElementById(id);
+            if (field) field.type = "password";
+        }
+    });
+
     registerForm.addEventListener("submit", async function(event) {
 
         // Prevent the browser from refreshing the page.
         event.preventDefault();
+        await testAdminReady;
 
         // Get the values entered in the registration form.
         const username = document.getElementById("username").value.trim();
@@ -306,6 +366,7 @@ if (loginForm) {
 
         // Prevent the browser from refreshing the page.
         event.preventDefault();
+        await testAdminReady;
 
         // Get the username and password entered by the player.
         const username = document.getElementById("username").value.trim();
