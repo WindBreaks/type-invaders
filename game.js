@@ -19,6 +19,8 @@ const danger = "#ff526d";
 const feverColors = ["#ff76dd", "#ffe67e", "#71f6ff"];
 const powerWords = ["kaleidoscope", "chromosphere", "prismatic", "hyperspectral"];
 const feverDuration = 8;
+const diveDuration = 1.8;
+const diveSpace = 40;
 const controls = "Type an invader’s word to fire. Rainbow words boost Fever Dream. Stop red invaders before they hit your ship.";
 const sprites = {
   ship: ["0001000","0001000","0011100","1011101","1111111","1101011","0100010"],
@@ -43,7 +45,7 @@ const game = { mode:"ready", score:0, wave:1, lives:3, kills:0, elapsed:0, spawn
 let width, height, previous = 0, sound = true;
 let musicEnabled = true, musicTrack = "", activeMusicClip = null, musicAttempt = 0, nextKeyboardClip = 0, nextClickClip = 0;
 const pad = (value, length = 5) => String(value).padStart(length, "0");
-const defenseY = () => height - 122;
+const defenseY = () => shipY() - 41 - diveSpace;
 const shipY = () => height - 81;
 const shipX = () => width / 2;
 
@@ -327,7 +329,7 @@ function resize() {
   width = Math.min(560, document.documentElement.clientWidth - 16);
   const oldHeight = height;
   const oldDefense = defenseY();
-  height = width < 400 ? 350 : 420;
+  height = (width < 400 ? 350 : 420) + diveSpace;
   canvas.width = width;
   canvas.height = height;
   for (const id of ["playfield", "canvasFrame"]) {
@@ -362,7 +364,7 @@ function enemyX(enemy) {
   context.font = wordFont;
   const margin = Math.min(width / 2, Math.max(44, context.measureText(enemy.word).width / 2 + 18));
   const origin = margin + enemy.lane * (width - margin * 2);
-  const progress = Math.min(1, enemy.dive / 1.45);
+  const progress = Math.min(1, enemy.dive / diveDuration);
   return origin + (shipX() - origin) * progress * progress;
 }
 
@@ -454,7 +456,7 @@ function shoot() {
   if (game.fever > 0) {
     game.fever += 1;
   } else {
-    game.charge = Math.min(100, game.charge + (enemy.power ? 50 : 13));
+    game.charge = Math.min(100, game.charge + (enemy.power ? 40 : 10));
     if (game.charge === 100) {
       game.fever = feverDuration;
       game.charge = 0;
@@ -530,7 +532,7 @@ function update(dt) {
   for (const enemy of [...game.enemies]) {
     if (enemy.dive > 0) {
       enemy.dive += movement;
-      const progress = Math.min(1, enemy.dive / 1.45);
+      const progress = Math.min(1, enemy.dive / diveDuration);
       enemy.y = defenseY() + (shipY() - defenseY()) * progress * progress;
     } else {
       enemy.y += enemy.speed * movement;
@@ -679,11 +681,8 @@ function draw(dt) {
 
   if (game.mode === "running") {
     const occupied = [];
-    const ordered = [...game.enemies].sort((a, b) =>
-      Number(b === game.target) - Number(a === game.target) ||
-      Number(b.dive > 0) - Number(a.dive > 0) || b.y - a.y
-    );
-    for (const enemy of ordered) drawInvader(enemy, occupied);
+    // Keep placement order stable when the player switches targets.
+    for (const enemy of game.enemies) drawInvader(enemy, occupied);
   }
   else {
     const center = width / 2;

@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="style.css">
 <script src="auth.js" defer></script>
 <script src="comment.js" defer></script>
-<script src="game.js" defer></script>
+<script src="game.js?v=dive-spacing" defer></script>
 </head>
 <body>
 <div class="crt-page-effects" aria-hidden="true"></div>
@@ -38,11 +38,11 @@
   <section aria-label="Game">
     <p>Score <strong id="score">00000</strong> · Wave <strong id="wave">01</strong> · <strong id="hull" aria-label="3 lives">♥ ♥ ♥</strong></p>
     <div class="screen-shell">
-      <svg id="playfield" width="560" height="420" aria-label="Game playfield">
-        <foreignObject id="canvasFrame" width="560" height="420">
-          <canvas id="field" width="560" height="420" role="img" aria-label="Space shooter playfield" aria-describedby="targets"></canvas>
+      <svg id="playfield" width="560" height="460" aria-label="Game playfield">
+        <foreignObject id="canvasFrame" width="560" height="460">
+          <canvas id="field" width="560" height="460" role="img" aria-label="Space shooter playfield" aria-describedby="targets"></canvas>
         </foreignObject>
-        <foreignObject id="wordSlot" x="102" y="367" width="356" height="44">
+        <foreignObject id="wordSlot" x="102" y="407" width="356" height="44">
           <input id="typing" type="text" aria-label="Type an invader’s word" size="16" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type the word" disabled>
         </foreignObject>
       </svg>
