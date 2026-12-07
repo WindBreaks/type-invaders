@@ -315,7 +315,7 @@ function shoot() {
   if (game.fever > 0) {
     game.fever += 1;
   } else {
-    game.charge = Math.min(100, game.charge + (enemy.power ? 55 : 15));
+    game.charge = Math.min(100, game.charge + (enemy.power ? 50 : 13));
     if (game.charge === 100) {
       game.fever = feverDuration;
       game.charge = 0;
