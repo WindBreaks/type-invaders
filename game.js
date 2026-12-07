@@ -19,9 +19,6 @@ const danger = "#ff526d";
 const feverColors = ["#ff76dd", "#ffe67e", "#71f6ff"];
 const powerWords = ["kaleidoscope", "chromosphere", "prismatic", "hyperspectral"];
 const feverDuration = 8;
-<<<<<<< HEAD
-const controls = "Type to fire. Rainbow words trigger Fever Dream; red invaders dive fast.";
-=======
 const diveDuration = 1.8;
 const diveSpace = 40;
 const announcementDuration = 2.2;
@@ -31,8 +28,7 @@ const starLayers = [
   {count:18, size:1, speed:20, color:"#365e44"},
   {count:8, size:2, speed:36, color:"#467352"}
 ];
-const controls = "Type an invader’s word to fire. Rainbow words boost Fever Dream. Stop red invaders before they hit your ship.";
->>>>>>> 7131d6f0088642864cd05b3a8d8d3dd438153c7b
+const controls = "Type to fire. Rainbow words trigger Fever Dream; red invaders dive fast.";
 const sprites = {
   ship: ["0001000","0001000","0011100","1011101","1111111","1101011","0100010"],
   invader: ["0100010","0010100","0111110","1101011","1111111","1011101","1010101"],
@@ -78,15 +74,9 @@ const game = { mode:"ready", score:0, wave:1, lives:3, kills:0, elapsed:0, spawn
 let width, height, previous = 0, sound = true;
 let musicEnabled = true, musicTrack = "", activeMusicClip = null, musicAttempt = 0, nextKeyboardClip = 0, nextClickClip = 0;
 const pad = (value, length = 5) => String(value).padStart(length, "0");
-<<<<<<< HEAD
-const defenseY = () => height - 106;
-const shipY = () => height - 85;
-const shipX = () => game.ship * (width - 38) + 19;
-=======
 const defenseY = () => shipY() - 41 - diveSpace;
-const shipY = () => height - 81;
+const shipY = () => height - 85;
 const shipX = () => width / 2;
->>>>>>> 7131d6f0088642864cd05b3a8d8d3dd438153c7b
 
 // NEW: Track score updates from other tabs of this site on the same browser profile.
 const liveChatEntries = new Map();
@@ -411,18 +401,13 @@ function resize() {
     byId(id).setAttribute("width", width);
     byId(id).setAttribute("height", height);
   }
-<<<<<<< HEAD
-  byId("wordSlot").setAttribute("x", Math.round((width - typing.offsetWidth) / 2));
-  byId("wordSlot").setAttribute("y", height - 50);
-  byId("detailSlot").setAttribute("y", height - 21);
-  byId("detailSlot").setAttribute("width", width);
-=======
   const wordSlot = byId("wordSlot");
   const slotWidth = Math.min(356, width - 32);
   wordSlot.setAttribute("width", slotWidth);
   wordSlot.setAttribute("x", (width - slotWidth) / 2);
-  wordSlot.setAttribute("y", height - 53);
->>>>>>> 7131d6f0088642864cd05b3a8d8d3dd438153c7b
+  byId("wordSlot").setAttribute("y", height - 50);
+  byId("detailSlot").setAttribute("y", height - 21);
+  byId("detailSlot").setAttribute("width", width);
   if (oldHeight && oldHeight !== height) {
     for (const enemy of game.enemies) enemy.y *= defenseY() / oldDefense;
   }
@@ -467,7 +452,7 @@ function setMode(mode) {
   action.hidden = running;
   typing.disabled = !running;
   if (running) {
-    byId("detail").textContent = game.fever > 0 ? "Fever Dream active. Double points, slower invaders, and +1 second per kill." : controls;
+    byId("detail").textContent = game.fever > 0 ? "Fever Dream: 2x points, slower invaders, +1s per hit." : controls;
     typing.focus({preventScroll:true});
     return;
   }
@@ -544,12 +529,8 @@ function shoot() {
       game.fever = feverDuration;
       game.feverAt = game.elapsed;
       game.charge = 0;
-<<<<<<< HEAD
-      byId("detail").textContent = "Fever Dream active. Double points and slower invaders.";
+      byId("detail").textContent = "Fever Dream: 2x points, slower invaders, +1s per hit.";
       byId("screenShell").classList.add("fever-active");
-=======
-      byId("detail").textContent = "Fever Dream active. Double points, slower invaders, and +1 second per kill.";
->>>>>>> 7131d6f0088642864cd05b3a8d8d3dd438153c7b
     }
   }
   game.kills++;
@@ -647,11 +628,6 @@ function update(dt) {
       if (game.lives === 0) { end(); break; }
     }
   }
-<<<<<<< HEAD
-  const aim = game.target ? (enemyX(game.target) - 19) / (width - 38) : .5;
-  game.ship += (aim - game.ship) * Math.min(1, dt * (game.fever > 0 ? 15 : 8));
-=======
->>>>>>> 7131d6f0088642864cd05b3a8d8d3dd438153c7b
 }
 
 function path(points) {
@@ -757,31 +733,28 @@ function drawFeverMeter() {
   context.fillRect(left, 30, barWidth * amount, 7);
 }
 
-<<<<<<< HEAD
 function drawTurboExhaust() {
   if (game.fever <= 0 || game.mode !== "running" || game.lives <= 0) return;
-  const x = shipX();
-  const originY = shipY() + 12;
+  const originY = 12;
   const pulse = 10 + (Math.sin(game.elapsed * 46) + 1) * 4;
   context.save();
   context.globalCompositeOperation = "lighter";
   for (const [offset, length, halfWidth] of [[-8, pulse * .7, 2], [0, pulse, 3.5], [8, pulse * .7, 2]]) {
-    const flame = context.createLinearGradient(x + offset, originY, x + offset, originY + length);
+    const flame = context.createLinearGradient(offset, originY, offset, originY + length);
     flame.addColorStop(0, feverColors[2]);
     flame.addColorStop(.42, feverColors[0]);
     flame.addColorStop(1, "rgba(255, 230, 126, 0)");
     context.fillStyle = flame;
     context.beginPath();
-    context.moveTo(x + offset - halfWidth, originY);
-    context.lineTo(x + offset, originY + length);
-    context.lineTo(x + offset + halfWidth, originY);
+    context.moveTo(offset - halfWidth, originY);
+    context.lineTo(offset, originY + length);
+    context.lineTo(offset + halfWidth, originY);
     context.closePath();
     context.fill();
   }
   context.restore();
 }
 
-=======
 function drawSpace() {
   const time = reducedMotion.matches ? 0 : game.starTime;
   for (const [layerIndex, layer] of starLayers.entries()) {
@@ -822,6 +795,7 @@ function drawShip(shot) {
   context.save();
   context.translate(shipX(), shipY());
   context.rotate(angle);
+  drawTurboExhaust();
   drawSprite(sprites.ship, 0, 0, game.fever > 0 ? feverColors[2] : green, 4);
   context.restore();
 }
@@ -833,7 +807,6 @@ function drawBeam(shot) {
   context.lineTo(shot.x, shot.y);
 }
 
->>>>>>> 7131d6f0088642864cd05b3a8d8d3dd438153c7b
 function draw(dt) {
   context.fillStyle = background;
   context.fillRect(0, 0, width, height);
@@ -869,18 +842,11 @@ function draw(dt) {
     const titles = {ready:"PRESS START", paused:"PAUSED", over:"GAME OVER"};
     context.fillText(titles[game.mode], center, middle + 13);
   }
-<<<<<<< HEAD
-  if (game.lives > 0) {
-    drawTurboExhaust();
-    drawSprite(sprites.ship, shipX(), shipY(), game.fever > 0 ? feverColors[2] : green, 4);
-  }
-=======
   for (const effect of game.effects) effect.time -= dt;
   game.effects = game.effects.filter(effect => effect.time > 0);
-  const shot = game.effects.findLast(effect => effect.hit && effect.time > .19);
+  const shot = [...game.effects].reverse().find(effect => effect.hit && effect.time > .19);
   if (game.lives > 0) drawShip(shot);
 
->>>>>>> 7131d6f0088642864cd05b3a8d8d3dd438153c7b
   for (const effect of game.effects) {
     const progress = 1 - effect.time / .36;
     context.globalAlpha = 1 - progress;
