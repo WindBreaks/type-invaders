@@ -20,7 +20,7 @@ const feverColors = ["#ff76dd", "#ffe67e", "#71f6ff"];
 const powerWords = ["kaleidoscope", "chromosphere", "prismatic", "hyperspectral"];
 const feverDuration = 8;
 const diveDuration = 1.8;
-const diveSpace = 40;
+const diveSpace = 70;
 const announcementDuration = 2.2;
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const starLayers = [
@@ -75,7 +75,7 @@ let width, height, previous = 0, sound = true;
 let musicEnabled = true, musicTrack = "", activeMusicClip = null, musicAttempt = 0, nextKeyboardClip = 0, nextClickClip = 0;
 const pad = (value, length = 5) => String(value).padStart(length, "0");
 const defenseY = () => shipY() - 41 - diveSpace;
-const shipY = () => height - 85;
+const shipY = () => height - 105;
 const shipX = () => width / 2;
 
 // NEW: Track score updates from other tabs of this site on the same browser profile.
@@ -394,7 +394,7 @@ function resize() {
   width = Math.min(560, document.documentElement.clientWidth - 16);
   const oldHeight = height;
   const oldDefense = defenseY();
-  height = (width < 400 ? 350 : 420) + diveSpace;
+  height = (width < 400 ? 415 : 510) + diveSpace;
   canvas.width = width;
   canvas.height = height;
   for (const id of ["playfield", "canvasFrame"]) {
@@ -405,7 +405,10 @@ function resize() {
   const slotWidth = Math.min(356, width - 32);
   wordSlot.setAttribute("width", slotWidth);
   wordSlot.setAttribute("x", (width - slotWidth) / 2);
-  byId("wordSlot").setAttribute("y", height - 50);
+  wordSlot.setAttribute("y", height - 70);
+  const actionSlot = byId("actionSlot");
+  actionSlot.setAttribute("x", (width - 204) / 2);
+  actionSlot.setAttribute("y", defenseY() / 2 + 26);
   byId("detailSlot").setAttribute("y", height - 21);
   byId("detailSlot").setAttribute("width", width);
   if (oldHeight && oldHeight !== height) {

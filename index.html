@@ -8,10 +8,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=merged-playfield">
 <script src="auth.js" defer></script>
 <script src="comment.js" defer></script>
-<script src="game.js?v=aimed-beam" defer></script>
+<script src="game.js?v=merged-playfield" defer></script>
 </head>
 <body>
 <div class="crt-page-effects" aria-hidden="true"></div>
@@ -38,24 +38,24 @@
   <section aria-label="Game">
     <p>Score <strong id="score">00000</strong> · Wave <strong id="wave">01</strong> · <strong id="hull" aria-label="3 lives">♥ ♥ ♥</strong></p>
     <div id="screenShell" class="screen-shell">
-      <svg id="playfield" width="560" height="460" aria-label="Game playfield">
-        <foreignObject id="canvasFrame" width="560" height="460">
-          <canvas id="field" width="560" height="460" role="img" aria-label="Space shooter playfield" aria-describedby="targets"></canvas>
+      <svg id="playfield" width="560" height="580" aria-label="Game playfield">
+        <foreignObject id="canvasFrame" width="560" height="580">
+          <canvas id="field" width="560" height="580" role="img" aria-label="Space shooter playfield" aria-describedby="targets"></canvas>
         </foreignObject>
-        <foreignObject id="wordSlot" x="102" y="410" width="356" height="24">
+        <foreignObject id="wordSlot" x="102" y="510" width="356" height="44">
           <input id="typing" type="text" aria-label="Type an invader’s word" size="16" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type the word" disabled>
         </foreignObject>
-        <foreignObject id="detailSlot" x="0" y="399" width="560" height="18">
+        <foreignObject id="actionSlot" x="178" y="210" width="204" height="62">
+          <button id="action" type="button">Start</button>
+        </foreignObject>
+        <foreignObject id="detailSlot" x="0" y="559" width="560" height="18">
           <div id="detail" role="status">Type to fire. Rainbow words trigger Fever Dream; red invaders dive fast.</div>
         </foreignObject>
       </svg>
       <div class="fever-overlay" aria-hidden="true"></div>
     </div>
     <p id="targets" hidden></p>
-    <p>
-      <button id="action">Start</button>
-    </p>
-    <p><kbd>Enter</kbd> start · <kbd>Esc</kbd> pause / resume</p>
+    <p class="keyboard-controls"><kbd>Enter</kbd> start · <kbd>Esc</kbd> pause / resume</p>
     <div class="game-settings" aria-label="Game settings">
       <details class="settings-popup sound-settings">
         <summary>Sound</summary>
