@@ -699,6 +699,26 @@ function drawAnnouncements() {
   context.globalAlpha = 1;
 }
 
+function shotAngle(target) {
+  return Math.atan2(target.x - shipX(), shipY() - target.y);
+}
+
+function drawShip(shot) {
+  const angle = shot ? shotAngle(shot) : 0;
+  context.save();
+  context.translate(shipX(), shipY());
+  context.rotate(angle);
+  drawSprite(sprites.ship, 0, 0, game.fever > 0 ? feverColors[2] : green, 4);
+  context.restore();
+}
+
+function drawBeam(shot) {
+  const angle = shotAngle(shot);
+  const nose = Math.min(14, Math.hypot(shot.x - shipX(), shot.y - shipY()));
+  context.moveTo(shipX() + Math.sin(angle) * nose, shipY() - Math.cos(angle) * nose);
+  context.lineTo(shot.x, shot.y);
+}
+
 function draw(dt) {
   context.fillStyle = background;
   context.fillRect(0, 0, width, height);
@@ -734,22 +754,18 @@ function draw(dt) {
     const titles = {ready:"PRESS START", paused:"PAUSED", over:"GAME OVER"};
     context.fillText(titles[game.mode], center, middle + 13);
   }
-  if (game.lives > 0) {
-    drawSprite(sprites.ship, shipX(), shipY(), game.fever > 0 ? feverColors[2] : green, 4);
-  }
+  for (const effect of game.effects) effect.time -= dt;
+  game.effects = game.effects.filter(effect => effect.time > 0);
+  const shot = game.effects.findLast(effect => effect.hit && effect.time > .19);
+  if (game.lives > 0) drawShip(shot);
+
   for (const effect of game.effects) {
-    effect.time -= dt;
-    const progress = 1 - Math.max(0,effect.time)/.36;
+    const progress = 1 - effect.time / .36;
     context.globalAlpha = 1 - progress;
     context.strokeStyle = effect.hit ? green : "#f18787";
     context.lineWidth = 2;
     context.beginPath();
-    if (effect.hit && progress < .45) {
-      const center = shipX();
-      const muzzle = shipY() - 17;
-      context.moveTo(center, muzzle);
-      context.lineTo(center, muzzle - 8);
-    }
+    if (effect === shot && game.lives > 0) drawBeam(shot);
     const radius = 4 + progress * 33;
     context.moveTo(effect.x + radius, effect.y);
     context.arc(effect.x, effect.y, radius, 0, Math.PI * 2);
@@ -757,7 +773,6 @@ function draw(dt) {
     context.lineWidth = 1;
     context.globalAlpha = 1;
   }
-  game.effects = game.effects.filter(effect => effect.time > 0);
 }
 
 function frame(now) {
