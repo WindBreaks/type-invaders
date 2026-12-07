@@ -20,7 +20,7 @@ const feverColors = ["#ff76dd", "#ffe67e", "#71f6ff"];
 const powerWords = ["kaleidoscope", "chromosphere", "prismatic", "hyperspectral"];
 const feverDuration = 8;
 const diveDuration = 1.8;
-const diveSpace = 40;
+const diveSpace = 70;
 const announcementDuration = 2.2;
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const starLayers = [
@@ -394,7 +394,7 @@ function resize() {
   width = Math.min(560, document.documentElement.clientWidth - 16);
   const oldHeight = height;
   const oldDefense = defenseY();
-  height = (width < 400 ? 350 : 420) + diveSpace + 20;
+  height = width < 400 ? 485 : 580;
   canvas.width = width;
   canvas.height = height;
   for (const id of ["playfield", "canvasFrame"]) {
