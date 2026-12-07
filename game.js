@@ -38,8 +38,8 @@ const game = { mode:"ready", score:0, wave:1, lives:3, kills:0, elapsed:0, spawn
 let width, height, previous = 0, sound = true;
 let musicEnabled = true, musicTrack = "", activeMusicClip = null, musicAttempt = 0, nextKeyboardClip = 0, nextClickClip = 0;
 const pad = (value, length = 5) => String(value).padStart(length, "0");
-const defenseY = () => height - 106;
-const shipY = () => height - 65;
+const defenseY = () => height - 122;
+const shipY = () => height - 81;
 const shipX = () => game.ship * (width - 38) + 19;
 
 function createAudioClip(path, volume, loop = false, preload = "none") {
@@ -203,8 +203,11 @@ function resize() {
     byId(id).setAttribute("width", width);
     byId(id).setAttribute("height", height);
   }
-  byId("wordSlot").setAttribute("x", Math.round((width - typing.offsetWidth) / 2));
-  byId("wordSlot").setAttribute("y", height - 39);
+  const wordSlot = byId("wordSlot");
+  const slotWidth = Math.min(356, width - 32);
+  wordSlot.setAttribute("width", slotWidth);
+  wordSlot.setAttribute("x", (width - slotWidth) / 2);
+  wordSlot.setAttribute("y", height - 53);
   if (oldHeight && oldHeight !== height) {
     for (const enemy of game.enemies) enemy.y *= defenseY() / oldDefense;
   }
