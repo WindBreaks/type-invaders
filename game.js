@@ -34,13 +34,13 @@ try {
   if (Array.isArray(saved)) scores = saved.filter(n => Number.isSafeInteger(n) && n > 0).sort((a,b) => b-a).slice(0,5);
 } catch { /* Storage can be unavailable. */ }
 
-const game = { mode:"ready", score:0, wave:1, lives:3, kills:0, elapsed:0, spawn:0, ship:.5, enemies:[], effects:[], target:null, charge:0, fever:0, spawnCount:0 };
+const game = { mode:"ready", score:0, wave:1, lives:3, kills:0, elapsed:0, spawn:0, enemies:[], effects:[], target:null, charge:0, fever:0, spawnCount:0 };
 let width, height, previous = 0, sound = true;
 let musicEnabled = true, musicTrack = "", activeMusicClip = null, musicAttempt = 0, nextKeyboardClip = 0, nextClickClip = 0;
 const pad = (value, length = 5) => String(value).padStart(length, "0");
 const defenseY = () => height - 122;
 const shipY = () => height - 81;
-const shipX = () => game.ship * (width - 38) + 19;
+const shipX = () => width / 2;
 
 function createAudioClip(path, volume, loop = false, preload = "none") {
   const clip = new Audio();
@@ -221,7 +221,7 @@ function spawnEnemy() {
   const pool = power ? specials : words[tier].filter(available);
   if (!pool.length) return;
   const word = pool[Math.floor(Math.random() * pool.length)];
-  const speed = power ? 23 : 18 + Math.min(54, game.wave * 4) + Math.random() * 5;
+  const speed = power ? 23 : 18 + Math.min(54, Math.max(9, game.wave * 4)) + Math.random() * 5;
   game.enemies.push({word, matched:0, lane:Math.random(), y:64, speed, drone:Math.random() > .45, power, dive:0});
   game.spawnCount++;
   describeEnemies();
@@ -251,7 +251,7 @@ function setMode(mode) {
   action.hidden = running;
   typing.disabled = !running;
   if (running) {
-    byId("detail").textContent = game.fever > 0 ? "Fever Dream active. Double points and slower invaders." : controls;
+    byId("detail").textContent = game.fever > 0 ? "Fever Dream active. Double points, slower invaders, and +1 second per kill." : controls;
     typing.focus({preventScroll:true});
     return;
   }
@@ -269,7 +269,7 @@ function resetInput() {
 
 function start() {
   playClip(startGameClip);
-  Object.assign(game,{score:0,wave:1,lives:3,kills:0,elapsed:0,spawn:2.5,ship:.5,enemies:[],effects:[],target:null,charge:0,fever:0,spawnCount:0});
+  Object.assign(game,{score:0,wave:1,lives:3,kills:0,elapsed:0,spawn:2.2,enemies:[],effects:[],target:null,charge:0,fever:0,spawnCount:0});
   resetInput();
   renderHud();
   spawnEnemy();
@@ -312,12 +312,14 @@ function shoot() {
   const x = enemyX(enemy);
   game.effects.push({ x, y:enemy.y, from:shipX(), time:.36, hit:true });
   game.score += (enemy.word.length * 10 + game.wave * 5) * (game.fever > 0 ? 2 : 1);
-  if (game.fever === 0) {
+  if (game.fever > 0) {
+    game.fever += 1;
+  } else {
     game.charge = Math.min(100, game.charge + (enemy.power ? 55 : 15));
     if (game.charge === 100) {
       game.fever = feverDuration;
       game.charge = 0;
-      byId("detail").textContent = "Fever Dream active. Double points and slower invaders.";
+      byId("detail").textContent = "Fever Dream active. Double points, slower invaders, and +1 second per kill.";
     }
   }
   game.kills++;
@@ -384,7 +386,7 @@ function update(dt) {
   game.spawn -= dt;
   if (game.spawn <= 0 && game.enemies.length < 5) {
     spawnEnemy();
-    game.spawn = Math.max(.92, 2.8 - game.wave * .19);
+    game.spawn = Math.max(.92, Math.min(2.25, 2.8 - game.wave * .19));
   }
   for (const enemy of [...game.enemies]) {
     if (enemy.dive > 0) {
@@ -409,8 +411,6 @@ function update(dt) {
       if (game.lives === 0) { end(); break; }
     }
   }
-  const aim = game.target ? (enemyX(game.target) - 19) / (width - 38) : .5;
-  game.ship += (aim - game.ship) * Math.min(1, dt * 8);
 }
 
 function path(points) {
@@ -479,13 +479,13 @@ function drawInvader(enemy) {
 
 function drawFeverMeter() {
   const active = game.fever > 0;
-  const amount = active ? game.fever / feverDuration : game.charge / 100;
+  const amount = active ? Math.min(1, game.fever / feverDuration) : game.charge / 100;
   const barWidth = Math.min(260, width - 36);
   const left = (width - barWidth) / 2;
   context.font = "bold 12px monospace";
   context.textAlign = "center";
   context.fillStyle = active ? feverColors[2] : ink;
-  context.fillText(active ? "FEVER DREAM ACTIVE" : "FEVER DREAM " + game.charge + "%", width / 2, 24);
+  context.fillText(active ? "FEVER DREAM " + Math.ceil(game.fever) + "s" : "FEVER DREAM " + game.charge + "%", width / 2, 24);
   context.strokeStyle = feverColors[0];
   context.strokeRect(left, 30, barWidth, 7);
   const rainbow = context.createLinearGradient(left, 0, left + barWidth, 0);
