@@ -72,7 +72,7 @@ function currentLikeVoter() {
 
 const game = { mode:"ready", score:0, wave:1, lives:3, kills:0, elapsed:0, spawn:0, enemies:[], effects:[], target:null, charge:0, fever:0, spawnCount:0, starTime:0, waveAt:-Infinity, feverAt:-Infinity };
 let width, height, previous = 0, sound = true;
-let musicEnabled = true, musicTrack = "", activeMusicClip = null, musicAttempt = 0, nextKeyboardClip = 0, nextClickClip = 0;
+let nextKeyboardClip = 0, nextClickClip = 0;
 const pad = (value, length = 5) => String(value).padStart(length, "0");
 const defenseY = () => shipY() - 41 - diveSpace;
 const shipY = () => height - 105;
@@ -170,11 +170,6 @@ const beamClip = createAudioClip("./SFXs/BeamAttack.mp3", .5);
 const startGameClip = createAudioClip("./SFXs/StartGameClick.mp3", .45);
 const typingWrongClip = createAudioClip("./SFXs/TypingWrong.mp3", .45);
 const sfxClips = [...keyboardClips, ...clickClips, beamClip, startGameClip, typingWrongClip];
-const musicClips = {
-  menu: createAudioClip("./SFXs/MenuMusic.mp3", .38, true, "none"),
-  game: createAudioClip("./SFXs/BattleTheme.mp3", .38, true, "none")
-};
-
 function playClip(clip) {
   if (!sound || !clip) return;
   try {
@@ -196,39 +191,24 @@ function playUiClick() {
 }
 
 function syncMusic() {
-  if (!musicEnabled || document.hidden) {
-    musicAttempt++;
-    activeMusicClip?.pause();
-    if (activeMusicClip) {
-      try { activeMusicClip.currentTime = 0; } catch { /* Ignore an unfinished media seek. */ }
-    }
-    activeMusicClip = null;
-    musicTrack = "";
+  const musicEnabled = window.TypeInvadersMusic.isEnabled();
+  const nextTrack = game.mode === "running" ? "game" : "menu";
+  if (!musicEnabled) {
+    window.TypeInvadersMusic.pause();
+    updateMusicButton(false);
     return;
   }
-  const nextTrack = game.mode === "running" ? "game" : "menu";
-  if (musicTrack === nextTrack && activeMusicClip) return;
-  activeMusicClip?.pause();
-  if (activeMusicClip) {
-    try { activeMusicClip.currentTime = 0; } catch { /* Ignore an unfinished media seek. */ }
+  if (document.hidden) {
+    window.TypeInvadersMusic.play(nextTrack).then(updateMusicButton);
+    return;
   }
-  musicTrack = nextTrack;
-  activeMusicClip = musicClips[nextTrack];
-  const attempt = ++musicAttempt;
-  const handleMusicStartFailure = () => {
-    if (attempt !== musicAttempt) return;
-    musicEnabled = false;
-    musicTrack = "";
-    activeMusicClip = null;
-    byId("music").textContent = "Tap for music";
-    byId("music").setAttribute("aria-pressed", "false");
-  };
-  try {
-    const playback = activeMusicClip.play();
-    playback?.catch(handleMusicStartFailure);
-  } catch {
-    handleMusicStartFailure();
-  }
+  window.TypeInvadersMusic.play(nextTrack).then(updateMusicButton);
+}
+
+function updateMusicButton(isPlaying) {
+  const enabled = window.TypeInvadersMusic.isEnabled();
+  byId("music").textContent = isPlaying ? "Music on" : enabled ? "Tap for music" : "Music off";
+  byId("music").setAttribute("aria-pressed", String(isPlaying));
 }
 
 function renderScores() {
@@ -356,16 +336,13 @@ byId("sound").addEventListener("click", () => {
 });
 
 byId("music").addEventListener("click", () => {
-  musicEnabled = !musicEnabled;
-  byId("music").textContent = musicEnabled ? "Music on" : "Music off";
-  byId("music").setAttribute("aria-pressed", String(musicEnabled));
+  const shouldStop = window.TypeInvadersMusic.isEnabled() && window.TypeInvadersMusic.isPlaying();
+  window.TypeInvadersMusic.setEnabled(!shouldStop);
   syncMusic();
 });
 
 byId("sound").textContent = "Sound on";
 byId("sound").setAttribute("aria-pressed", "true");
-byId("music").textContent = "Music on";
-byId("music").setAttribute("aria-pressed", "true");
 syncMusic();
 
 const crtSettings = [

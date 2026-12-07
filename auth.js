@@ -545,56 +545,29 @@ if (playAsGuestButton) {
 const authMusicButton = document.getElementById("authMusic");
 
 if (authMusicButton) {
+    const authMusicController = window.TypeInvadersMusic;
 
-    const authMenuMusic = new Audio("./SFXs/MenuMusic.mp3");
-    authMenuMusic.loop = true;
-    authMenuMusic.volume = 0.38;
-    let authMusicEnabled = false;
-    let authMusicAttempt = 0;
-
-    async function startAuthMusic() {
-
-        const attempt = ++authMusicAttempt;
-        authMusicEnabled = true;
-
-        try {
-            await authMenuMusic.play();
-            if (attempt !== authMusicAttempt) return;
-
-            authMusicButton.textContent = "Music on";
-            authMusicButton.setAttribute("aria-pressed", "true");
-        } catch {
-            if (attempt !== authMusicAttempt) return;
-
-            authMusicEnabled = false;
-            authMusicButton.textContent = "Tap for music";
-            authMusicButton.setAttribute("aria-pressed", "false");
-        }
+    function updateAuthMusicButton(isPlaying) {
+        const enabled = authMusicController.isEnabled();
+        authMusicButton.textContent = isPlaying ? "Music on" : enabled ? "Tap for music" : "Music off";
+        authMusicButton.setAttribute("aria-pressed", String(isPlaying));
     }
 
-    function stopAuthMusic() {
-
-        authMusicAttempt++;
-        authMusicEnabled = false;
-        authMenuMusic.pause();
-        authMenuMusic.currentTime = 0;
-        authMusicButton.textContent = "Music off";
-        authMusicButton.setAttribute("aria-pressed", "false");
+    function startAuthMusic() {
+        if (!authMusicController.isEnabled()) {
+            updateAuthMusicButton(false);
+            return;
+        }
+        authMusicController.play("menu").then(updateAuthMusicButton);
     }
 
     authMusicButton.addEventListener("click", function() {
-
-        if (authMusicEnabled) stopAuthMusic();
-        else startAuthMusic();
+        const shouldStop = authMusicController.isEnabled() && authMusicController.isPlaying();
+        authMusicController.setEnabled(!shouldStop);
+        startAuthMusic();
     });
 
-    document.addEventListener("visibilitychange", function() {
-
-        if (document.hidden && authMusicEnabled) stopAuthMusic();
-
-    });
-
-    // Try to start music as soon as the auth page loads.
+    // Resume the saved menu position when this page opens.
     startAuthMusic();
 }
 
