@@ -15,7 +15,7 @@
     <script src="auth.js" defer></script>
 </head>
 
-<body>
+<body class="register-page">
 
     <!-- Registration Form -->
     <main class="auth-container">
@@ -24,48 +24,52 @@
         <h1>Type Invaders</h1>
         <h2>Create Account</h2>
 
-        <form id="registerForm">
+        <form id="registerForm" class="register-form">
 
-            <!-- Username -->
-            <label for="username">Username</label>
-            <input
-                type="text"
-                id="username"
-                placeholder="Enter username"
-                minlength="3"
-                maxlength="16"
-                required
-            >
+            <div class="register-field">
+                <label for="username">Username</label>
+                <input
+                    type="text"
+                    id="username"
+                    placeholder="Enter username"
+                    minlength="3"
+                    maxlength="16"
+                    required
+                >
+            </div>
 
-            <!-- Password Requirements -->
-            <p>Password Requirements:</p>
+            <div class="register-guidelines">
+                <p>Password Requirements:</p>
 
-            <ul>
-                <li>At least 8 characters</li>
-                <li>At least one uppercase letter</li>
-                <li>At least one lowercase letter</li>
-            </ul>
+                <ul>
+                    <li>At least 8 characters</li>
+                    <li>At least one uppercase letter</li>
+                    <li>At least one lowercase letter</li>
+                </ul>
+            </div>
 
-            <!-- Password -->
-            <label for="password">Password</label>
-            <input
-                type="password"
-                id="password"
-                placeholder="Enter password"
-                minlength="8"
-                pattern="(?=.*[a-z])(?=.*[A-Z]).{8,}"
-                title="Password must contain uppercase and lowercase letters and at least 8 characters."
-                required
-            >
+            <div class="register-field">
+                <label for="password">Password</label>
+                <input
+                    type="password"
+                    id="password"
+                    placeholder="Enter password"
+                    minlength="8"
+                    pattern="(?=.*[a-z])(?=.*[A-Z]).{8,}"
+                    title="Password must contain uppercase and lowercase letters and at least 8 characters."
+                    required
+                >
+            </div>
 
-            <!-- Confirm Password -->
-            <label for="confirmPassword">Confirm Password</label>
-            <input
-                type="password"
-                id="confirmPassword"
-                placeholder="Confirm password"
-                required
-            >
+            <div class="register-field register-field-confirm">
+                <label for="confirmPassword">Confirm Password</label>
+                <input
+                    type="password"
+                    id="confirmPassword"
+                    placeholder="Confirm password"
+                    required
+                >
+            </div>
 
             <!-- Submit Button -->
             <button type="submit">Register</button>
@@ -73,6 +77,10 @@
             <p id="message" role="status"></p>
 
         </form>
+
+        <div class="auth-actions">
+            <button id="playAsGuest" type="button">Play as Guest</button>
+        </div>
 
         <!-- Login Link -->
         <p>

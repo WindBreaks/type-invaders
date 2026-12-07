@@ -40,16 +40,25 @@
       <button id="action">Start</button>
     </p>
     <p id="detail" role="status">Type an invader’s word to fire.</p>
-    <p><kbd>Enter</kbd> start · <kbd>Esc</kbd> pause / resume · <button id="sound" aria-pressed="false">Sound off</button> <button id="music" aria-pressed="false">Music off</button></p>
-  </section>
-  <details class="display-options">
-    <summary>CRT display options</summary>
-    <div class="crt-options" role="group" aria-label="CRT effects">
-      <label><input id="crtScanlines" type="checkbox"> Scanlines</label>
-      <label><input id="crtGlow" type="checkbox"> Phosphor glow</label>
-      <label><input id="crtVignette" type="checkbox"> Screen vignette</label>
+    <p><kbd>Enter</kbd> start · <kbd>Esc</kbd> pause / resume</p>
+    <div class="game-settings" aria-label="Game settings">
+      <details class="settings-popup sound-settings">
+        <summary>Sound</summary>
+        <div class="settings-popup-menu sound-settings-menu" role="group" aria-label="Sound settings">
+          <button id="sound" type="button" aria-pressed="false">Sound off</button>
+          <button id="music" type="button" aria-pressed="false">Music off</button>
+        </div>
+      </details>
+      <details class="settings-popup display-options">
+        <summary>Effects</summary>
+        <div class="settings-popup-menu crt-options" role="group" aria-label="CRT effects">
+          <label><input id="crtScanlines" type="checkbox"> Scanlines</label>
+          <label><input id="crtGlow" type="checkbox"> Phosphor glow</label>
+          <label><input id="crtVignette" type="checkbox"> Screen vignette</label>
+        </div>
+      </details>
     </div>
-  </details>
+  </section>
   <details>
     <summary>Leaderboard · scores on this device</summary>
     <ol id="scores"></ol>
