@@ -8,10 +8,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=playfield-controls">
 <script src="auth.js" defer></script>
 <script src="comment.js" defer></script>
-<script src="game.js?v=merge-repair" defer></script>
+<script src="game.js?v=playfield-controls" defer></script>
 </head>
 <body>
 <div class="crt-page-effects" aria-hidden="true"></div>
@@ -45,17 +45,15 @@
         <foreignObject id="wordSlot" x="102" y="407" width="356" height="44">
           <input id="typing" type="text" aria-label="Type an invader’s word" size="16" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type the word" disabled>
         </foreignObject>
-        <foreignObject id="detailSlot" x="0" y="459" width="560" height="18">
-          <div id="detail" role="status">Type to fire. Rainbow words trigger Fever Dream; red invaders dive fast.</div>
+        <foreignObject id="actionSlot" x="178" y="175" width="204" height="62">
+          <button id="action" type="button">Start</button>
         </foreignObject>
       </svg>
       <div class="fever-overlay" aria-hidden="true"></div>
     </div>
     <p id="targets" hidden></p>
-    <p>
-      <button id="action">Start</button>
-    </p>
-    <p><kbd>Enter</kbd> start · <kbd>Esc</kbd> pause / resume</p>
+    <p class="keyboard-controls"><kbd>Enter</kbd> start · <kbd>Esc</kbd> pause / resume</p>
+    <p id="detail" role="status">Type to fire. Rainbow words boost Fever Dream. Red invaders dive fast.</p>
     <div class="game-settings" aria-label="Game settings">
       <details class="settings-popup sound-settings">
         <summary>Sound</summary>

@@ -28,7 +28,7 @@ const starLayers = [
   {count:18, size:1, speed:20, color:"#365e44"},
   {count:8, size:2, speed:36, color:"#467352"}
 ];
-const controls = "Type to fire. Rainbow words trigger Fever Dream; red invaders dive fast.";
+const controls = "Type to fire. Rainbow words boost Fever Dream. Red invaders dive fast.";
 const sprites = {
   ship: ["0001000","0001000","0011100","1011101","1111111","1101011","0100010"],
   invader: ["0100010","0010100","0111110","1101011","1111111","1011101","1010101"],
@@ -406,8 +406,9 @@ function resize() {
   wordSlot.setAttribute("width", slotWidth);
   wordSlot.setAttribute("x", (width - slotWidth) / 2);
   wordSlot.setAttribute("y", height - 73);
-  byId("detailSlot").setAttribute("y", height - 21);
-  byId("detailSlot").setAttribute("width", width);
+  const actionSlot = byId("actionSlot");
+  actionSlot.setAttribute("x", (width - 204) / 2);
+  actionSlot.setAttribute("y", defenseY() / 2 + 26);
   if (oldHeight && oldHeight !== height) {
     for (const enemy of game.enemies) enemy.y *= defenseY() / oldDefense;
   }
@@ -839,8 +840,8 @@ function draw(dt) {
     context.textAlign = "center";
     context.fillStyle = ink;
     context.font = "14px 'Press Start 2P', monospace";
-    const titles = {ready:"PRESS START", paused:"PAUSED", over:"GAME OVER"};
-    context.fillText(titles[game.mode], center, middle + 13);
+    const title = game.mode === "paused" ? "PAUSED" : "GAME OVER";
+    if (game.mode !== "ready") context.fillText(title, center, middle + 13);
   }
   for (const effect of game.effects) effect.time -= dt;
   game.effects = game.effects.filter(effect => effect.time > 0);
