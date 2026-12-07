@@ -15,7 +15,7 @@
     <script src="auth.js" defer></script>
 </head>
 
-<body>
+<body class="login-page">
 
     <!-- Login Form -->
     <main class="auth-container">
@@ -24,36 +24,37 @@
         <h1>Type Invaders</h1>
         <h2>Login</h2>
 
-        <div class="auth-actions">
-            <button id="playAsGuest" type="button">Play as Guest</button>
-        </div>
+        <form id="loginForm" class="login-form">
 
-        <form id="loginForm">
+            <div class="login-field">
+                <label for="username">Username</label>
+                <input
+                    type="text"
+                    id="username"
+                    placeholder="Enter username"
+                    required
+                >
+            </div>
 
-            <!-- Username -->
-            <label for="username">Username</label>
-            <input
-                type="text"
-                id="username"
-                placeholder="Enter username"
-                required
-            >
+            <div class="login-field">
+                <label for="password">Password</label>
+                <input
+                    type="password"
+                    id="password"
+                    placeholder="Enter password"
+                    required
+                >
+            </div>
 
-            <!-- Password -->
-            <label for="password">Password</label>
-            <input
-                type="password"
-                id="password"
-                placeholder="Enter password"
-                required
-            >
-
-            <!-- Login Button -->
             <button type="submit">Login</button>
 
             <p id="message" role="status"></p>
 
         </form>
+
+        <div class="auth-actions">
+            <button id="playAsGuest" type="button">Play as Guest</button>
+        </div>
 
         <!-- Register Link -->
         <p>
