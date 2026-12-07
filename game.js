@@ -572,7 +572,28 @@ function drawSprite(sprite, x, y, color, size) {
   }
 }
 
-function drawInvader(enemy) {
+function placeWord(enemy, x, occupied) {
+  context.font = wordFont;
+  const textWidth = context.measureText(enemy.word).width;
+  const left = Math.max(10, Math.min(width - textWidth - 10, x - textWidth / 2));
+  const maxY = shipY() - 39;
+  const preferred = Math.max(45, Math.min(maxY, enemy.y + (enemy.dive ? -36 : 12)));
+  const boxLeft = left - 4;
+  const boxRight = left + textWidth + 4;
+  const fits = y => occupied.every(box =>
+    boxRight + 6 <= box.left || boxLeft - 6 >= box.right ||
+    y + 26 <= box.y || y >= box.y + 26
+  );
+  let y = preferred;
+  for (let distance = 1; !fits(y) && distance <= maxY - 45; distance++) {
+    if (preferred - distance >= 45 && fits(preferred - distance)) y = preferred - distance;
+    else if (preferred + distance <= maxY && fits(preferred + distance)) y = preferred + distance;
+  }
+  occupied.push({left:boxLeft, right:boxRight, y});
+  return {left, y, textWidth};
+}
+
+function drawInvader(enemy, occupied) {
   const x = enemyX(enemy);
   const y = enemy.y;
   const selected = enemy === game.target;
@@ -591,12 +612,13 @@ function drawInvader(enemy) {
     context.fillStyle = feverColors[2];
     context.fillText("POWER UP", x, y - 19);
   }
-  context.font = wordFont;
-  const textWidth = context.measureText(enemy.word).width;
-  const left = x - textWidth / 2;
+  const {left, y:labelY, textWidth} = placeWord(enemy, x, occupied);
+  const labelCenter = left + textWidth / 2;
+  const labelBelow = labelY > y;
+  if (Math.abs(labelCenter - x) > 5 || Math.abs(labelY - y - (enemy.dive ? -36 : 12)) > 5) {
+    path([[x, y + (labelBelow ? 10 : -10)], [labelCenter, labelY + (labelBelow ? 0 : 22)]]);
+  }
   context.textAlign = "left";
-  context.fillStyle = background;
-  const labelY = enemy.dive ? y - 36 : y + 12;
   context.fillStyle = background;
   context.fillRect(left - 4, labelY, textWidth + 8, 22);
   context.fillStyle = enemy.dive ? danger : ink;
@@ -655,7 +677,14 @@ function draw(dt) {
     context.fillText("! INCOMING", 15, defenseY() + 15);
   }
 
-  if (game.mode === "running") game.enemies.forEach(drawInvader);
+  if (game.mode === "running") {
+    const occupied = [];
+    const ordered = [...game.enemies].sort((a, b) =>
+      Number(b === game.target) - Number(a === game.target) ||
+      Number(b.dive > 0) - Number(a.dive > 0) || b.y - a.y
+    );
+    for (const enemy of ordered) drawInvader(enemy, occupied);
+  }
   else {
     const center = width / 2;
     const middle = defenseY() / 2;
