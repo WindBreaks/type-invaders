@@ -90,15 +90,14 @@ const liveChatChannel = "BroadcastChannel" in window ? new BroadcastChannel("typ
 
 // Show each incoming score update as a short-lived floating toast.
 function renderLiveChat(entry) {
-  const lists = [byId("liveChatLeftList"), byId("liveChatList")].filter(Boolean);
-  if (!lists.length) return;
-  for (const list of lists) {
-    const item = document.createElement("li");
-    item.className = "live-chat-float-up";
-    item.textContent = entry.message;
-    list.append(item);
-    window.setTimeout(() => item.remove(), 5000);
-  }
+  const side = Math.random() < .5 ? "left" : "right";
+  const list = byId(side === "left" ? "liveChatLeftList" : "liveChatList");
+  if (!list) return;
+  const item = document.createElement("li");
+  item.className = "live-chat-float-up";
+  item.textContent = entry.message;
+  list.append(item);
+  window.setTimeout(() => item.remove(), 5000);
 }
 
 // Keep message IDs briefly so duplicate BroadcastChannel/storage events are ignored.

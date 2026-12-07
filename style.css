@@ -316,17 +316,21 @@ header {
   }
 }
 
-/* Use one centered toast lane on narrower screens. */
+/* Keep both random toast lanes visible on narrower screens. */
 @media (max-width: 1050px) {
+  #liveChatLeftPanel,
+  #liveChatPanel {
+    --live-chat-width: min(170px, calc(50vw - 18px));
+    bottom: 14px;
+    height: min(230px, 34vh);
+  }
+
   #liveChatLeftPanel {
-    display: none;
+    left: 12px;
   }
 
   #liveChatPanel {
-    --live-chat-width: min(300px, calc(100vw - 24px));
     right: 12px;
-    bottom: 14px;
-    height: min(230px, 34vh);
   }
 }
 
