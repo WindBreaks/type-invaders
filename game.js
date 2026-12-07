@@ -15,6 +15,11 @@ const words = [
 const background = "#06100a";
 const ink = "#d9f5dd";
 const green = "#a8ff91";
+const danger = "#ff526d";
+const feverColors = ["#ff76dd", "#ffe67e", "#71f6ff"];
+const powerWords = ["kaleidoscope", "chromosphere", "prismatic", "hyperspectral"];
+const feverDuration = 8;
+const controls = "Type an invader’s word to fire. Rainbow words boost Fever Dream. Stop red invaders before they hit your ship.";
 const sprites = {
   ship: ["0001000","0001000","0011100","1011101","1111111","1101011","0100010"],
   invader: ["0100010","0010100","0111110","1101011","1111111","1011101","1010101"],
@@ -34,12 +39,13 @@ try {
   if (Array.isArray(saved)) scores = saved.filter(entry => entry && typeof entry.name === "string" && entry.name.trim() && Number.isSafeInteger(entry.score) && entry.score > 0).sort((a,b) => b.score-a.score).slice(0,5);
 } catch { /* Storage can be unavailable. */ }
 
-const game = { mode:"ready", score:0, wave:1, lives:3, kills:0, elapsed:0, spawn:0, ship:.5, enemies:[], effects:[], target:null };
+const game = { mode:"ready", score:0, wave:1, lives:3, kills:0, elapsed:0, spawn:0, ship:.5, enemies:[], effects:[], target:null, charge:0, fever:0, spawnCount:0 };
 let width, height, previous = 0, sound = true;
 let musicEnabled = true, musicTrack = "", activeMusicClip = null, musicAttempt = 0, nextKeyboardClip = 0, nextClickClip = 0;
 const pad = (value, length = 5) => String(value).padStart(length, "0");
 const defenseY = () => height - 106;
 const shipY = () => height - 65;
+const shipX = () => game.ship * (width - 38) + 19;
 
 // NEW: Track score updates from other tabs of this site on the same browser profile.
 const liveChatEntries = new Map();
@@ -337,17 +343,24 @@ function resize() {
 
 function spawnEnemy() {
   const tier = Math.min(words.length - 1, Math.floor((game.wave - 1) / 2));
-  const pool = words[tier].filter(word => game.enemies.every(enemy => enemy.word[0] !== word[0]));
+  const available = word => game.enemies.every(enemy => enemy.word[0] !== word[0]);
+  const specials = powerWords.filter(available);
+  const power = game.spawnCount % 6 === 3 && specials.length > 0;
+  const pool = power ? specials : words[tier].filter(available);
   if (!pool.length) return;
   const word = pool[Math.floor(Math.random() * pool.length)];
-  game.enemies.push({ word, matched:0, lane:Math.random(), y:42, speed:18 + Math.min(54,game.wave * 4) + Math.random() * 5, drone:Math.random() > .45 });
+  const speed = power ? 23 : 18 + Math.min(54, game.wave * 4) + Math.random() * 5;
+  game.enemies.push({word, matched:0, lane:Math.random(), y:64, speed, drone:Math.random() > .45, power, dive:0});
+  game.spawnCount++;
   describeEnemies();
 }
 
 function enemyX(enemy) {
   context.font = wordFont;
   const margin = Math.min(width / 2, Math.max(44, context.measureText(enemy.word).width / 2 + 18));
-  return margin + enemy.lane * (width - margin * 2);
+  const origin = margin + enemy.lane * (width - margin * 2);
+  const progress = Math.min(1, enemy.dive / 1.45);
+  return origin + (shipX() - origin) * progress * progress;
 }
 
 function removeEnemy(enemy) {
@@ -356,7 +369,7 @@ function removeEnemy(enemy) {
 }
 
 function describeEnemies() {
-  byId("targets").textContent = game.enemies.map(enemy => enemy.word).join(", ");
+  byId("targets").textContent = game.enemies.map(enemy => enemy.word + (enemy.power ? " (power-up)" : "") + (enemy.dive ? " (diving)" : "")).join(", ");
 }
 
 function setMode(mode) {
@@ -366,7 +379,7 @@ function setMode(mode) {
   action.hidden = running;
   typing.disabled = !running;
   if (running) {
-    byId("detail").textContent = "Type an invader’s word to fire.";
+    byId("detail").textContent = game.fever > 0 ? "Fever Dream active. Double points and slower invaders." : controls;
     typing.focus({preventScroll:true});
     return;
   }
@@ -384,7 +397,7 @@ function resetInput() {
 
 function start() {
   playClip(startGameClip);
-  Object.assign(game,{score:0,wave:1,lives:3,kills:0,elapsed:0,spawn:2.5,ship:.5,enemies:[],effects:[],target:null});
+  Object.assign(game,{score:0,wave:1,lives:3,kills:0,elapsed:0,spawn:2.5,ship:.5,enemies:[],effects:[],target:null,charge:0,fever:0,spawnCount:0});
   resetInput();
   renderHud();
   spawnEnemy();
@@ -433,8 +446,16 @@ function updateTarget() {
 function shoot() {
   const enemy = game.target;
   const x = enemyX(enemy);
-  game.effects.push({ x, y:enemy.y, from:game.ship * (width - 38) + 19, time:.36, hit:true });
-  game.score += enemy.word.length * 10 + game.wave * 5;
+  game.effects.push({ x, y:enemy.y, from:shipX(), time:.36, hit:true });
+  game.score += (enemy.word.length * 10 + game.wave * 5) * (game.fever > 0 ? 2 : 1);
+  if (game.fever === 0) {
+    game.charge = Math.min(100, game.charge + (enemy.power ? 55 : 15));
+    if (game.charge === 100) {
+      game.fever = feverDuration;
+      game.charge = 0;
+      byId("detail").textContent = "Fever Dream active. Double points and slower invaders.";
+    }
+  }
   game.kills++;
   game.wave = 1 + Math.floor(game.kills / 6);
   removeEnemy(enemy);
@@ -491,15 +512,31 @@ document.addEventListener("visibilitychange", () => {
 
 function update(dt) {
   game.elapsed += dt;
+  if (game.fever > 0) {
+    game.fever = Math.max(0, game.fever - dt);
+    if (game.fever === 0) byId("detail").textContent = controls;
+  }
+  const movement = dt * (game.fever > 0 ? .55 : 1);
   game.spawn -= dt;
   if (game.spawn <= 0 && game.enemies.length < 5) {
     spawnEnemy();
     game.spawn = Math.max(.92, 2.8 - game.wave * .19);
   }
   for (const enemy of [...game.enemies]) {
-    enemy.y += enemy.speed * dt;
-    if (enemy.y >= defenseY() - 12) {
-      game.effects.push({x:enemyX(enemy), y:defenseY(), time:.36, hit:false});
+    if (enemy.dive > 0) {
+      enemy.dive += movement;
+      const progress = Math.min(1, enemy.dive / 1.45);
+      enemy.y = defenseY() + (shipY() - defenseY()) * progress * progress;
+    } else {
+      enemy.y += enemy.speed * movement;
+      if (enemy.y >= defenseY()) {
+        enemy.y = defenseY();
+        enemy.dive = Number.EPSILON;
+        describeEnemies();
+      }
+    }
+    if (enemy.y >= shipY()) {
+      game.effects.push({x:shipX(), y:shipY(), time:.36, hit:false});
       const wasTarget = enemy === game.target;
       removeEnemy(enemy);
       if (wasTarget) resetInput();
@@ -508,7 +545,7 @@ function update(dt) {
       if (game.lives === 0) { end(); break; }
     }
   }
-  const aim = game.target ? enemyX(game.target) / width : .5;
+  const aim = game.target ? (enemyX(game.target) - 19) / (width - 38) : .5;
   game.ship += (aim - game.ship) * Math.min(1, dt * 8);
 }
 
@@ -537,24 +574,60 @@ function drawInvader(enemy) {
   const y = enemy.y;
   const selected = enemy === game.target;
   const sprite = enemy.drone ? sprites.drone : sprites.invader;
-  drawSprite(sprite, x, y, selected ? green : enemy.drone ? "#79d895" : "#b3f2bd", 3);
-  context.strokeStyle = green;
+  const color = enemy.dive ? danger : enemy.power ? feverColors[0] : selected ? green : enemy.drone ? "#79d895" : "#b3f2bd";
+  if (enemy.dive) {
+    context.shadowColor = danger;
+    context.shadowBlur = 12;
+  }
+  drawSprite(sprite, x, y, color, enemy.power ? 4 : 3);
+  context.shadowBlur = 0;
+  context.strokeStyle = color;
+  if (enemy.power) {
+    context.font = "bold 10px monospace";
+    context.textAlign = "center";
+    context.fillStyle = feverColors[2];
+    context.fillText("POWER UP", x, y - 19);
+  }
   context.font = wordFont;
   const textWidth = context.measureText(enemy.word).width;
   const left = x - textWidth / 2;
   context.textAlign = "left";
   context.fillStyle = background;
-  context.fillRect(left - 4, y + 12, textWidth + 8, 22);
-  context.fillStyle = ink;
-  context.fillText(enemy.word, left, y + 28);
+  const labelY = enemy.dive ? y - 36 : y + 12;
+  context.fillStyle = background;
+  context.fillRect(left - 4, labelY, textWidth + 8, 22);
+  context.fillStyle = enemy.dive ? danger : ink;
+  if (enemy.power && !enemy.dive) {
+    const rainbow = context.createLinearGradient(left, 0, left + textWidth, 0);
+    feverColors.forEach((color, index) => rainbow.addColorStop(index / 2, color));
+    context.fillStyle = rainbow;
+  }
+  context.fillText(enemy.word, left, labelY + 16);
+  if (selected || enemy.power || enemy.dive) context.strokeRect(left - 4, labelY, textWidth + 8, 22);
   if (selected) {
-    context.strokeRect(left - 4, y + 12, textWidth + 8, 22);
     const accepted = enemy.word.slice(0, enemy.matched);
     context.fillStyle = green;
-    context.fillText(accepted, left, y + 28);
+    context.fillText(accepted, left, labelY + 16);
     const matchedWidth = context.measureText(accepted).width;
-    path([[left, y + 30], [left + matchedWidth, y + 30]]);
+    path([[left, labelY + 18], [left + matchedWidth, labelY + 18]]);
   }
+}
+
+function drawFeverMeter() {
+  const active = game.fever > 0;
+  const amount = active ? game.fever / feverDuration : game.charge / 100;
+  const barWidth = Math.min(260, width - 36);
+  const left = (width - barWidth) / 2;
+  context.font = "bold 12px monospace";
+  context.textAlign = "center";
+  context.fillStyle = active ? feverColors[2] : ink;
+  context.fillText(active ? "FEVER DREAM ACTIVE" : "FEVER DREAM " + game.charge + "%", width / 2, 24);
+  context.strokeStyle = feverColors[0];
+  context.strokeRect(left, 30, barWidth, 7);
+  const rainbow = context.createLinearGradient(left, 0, left + barWidth, 0);
+  feverColors.forEach((color, index) => rainbow.addColorStop(index / 2, color));
+  context.fillStyle = rainbow;
+  context.fillRect(left, 30, barWidth * amount, 7);
 }
 
 function draw(dt) {
@@ -566,9 +639,18 @@ function draw(dt) {
   }
   context.strokeStyle = "#456c4a";
   context.strokeRect(4.5, 4.5, width - 9, height - 9);
+  const diving = game.enemies.some(enemy => enemy.dive > 0);
+  context.strokeStyle = diving ? danger : "#456c4a";
   context.setLineDash([4, 5]);
   path([[5, defenseY()], [width - 5, defenseY()]]);
   context.setLineDash([]);
+  drawFeverMeter();
+  if (diving && game.mode === "running") {
+    context.font = "bold 12px monospace";
+    context.textAlign = "left";
+    context.fillStyle = danger;
+    context.fillText("! INCOMING", 15, defenseY() + 15);
+  }
 
   if (game.mode === "running") game.enemies.forEach(drawInvader);
   else {
@@ -582,7 +664,7 @@ function draw(dt) {
     context.fillText(titles[game.mode], center, middle + 13);
   }
   if (game.lives > 0) {
-    drawSprite(sprites.ship, game.ship * (width - 38) + 19, shipY(), green, 4);
+    drawSprite(sprites.ship, shipX(), shipY(), game.fever > 0 ? feverColors[2] : green, 4);
   }
   for (const effect of game.effects) {
     effect.time -= dt;
