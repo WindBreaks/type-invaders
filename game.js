@@ -451,12 +451,12 @@ function updateTarget() {
 function shoot() {
   const enemy = game.target;
   const x = enemyX(enemy);
-  game.effects.push({ x, y:enemy.y, from:shipX(), time:.36, hit:true });
+  game.effects.push({ x, y:enemy.y, time:.36, hit:true });
   game.score += (enemy.word.length * 10 + game.wave * 5) * (game.fever > 0 ? 2 : 1);
   if (game.fever > 0) {
     game.fever += 1;
   } else {
-    game.charge = Math.min(100, game.charge + (enemy.power ? 40 : 10));
+    game.charge = Math.min(100, game.charge + (enemy.power ? 20 : 8));
     if (game.charge === 100) {
       game.fever = feverDuration;
       game.charge = 0;
@@ -600,7 +600,7 @@ function drawInvader(enemy, occupied) {
   const y = enemy.y;
   const selected = enemy === game.target;
   const sprite = enemy.drone ? sprites.drone : sprites.invader;
-  const color = enemy.dive ? danger : enemy.power ? feverColors[0] : selected ? green : enemy.drone ? "#79d895" : "#b3f2bd";
+  const color = enemy.dive ? danger : enemy.power ? feverColors[0] : selected ? "#71f6ff" : enemy.drone ? "#79d895" : "#b3f2bd";
   if (enemy.dive) {
     context.shadowColor = danger;
     context.shadowBlur = 12;
@@ -705,8 +705,10 @@ function draw(dt) {
     context.lineWidth = 2;
     context.beginPath();
     if (effect.hit && progress < .45) {
-      context.moveTo(effect.from, shipY() - 12);
-      context.lineTo(effect.x,effect.y);
+      const center = shipX();
+      const muzzle = shipY() - 17;
+      context.moveTo(center, muzzle);
+      context.lineTo(center, muzzle - 8);
     }
     const radius = 4 + progress * 33;
     context.moveTo(effect.x + radius, effect.y);
