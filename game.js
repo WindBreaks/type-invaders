@@ -36,38 +36,38 @@ const sprites = {
 };
 const wordFont = "14px 'Press Start 2P', monospace";
 
-const storageKey = "type-invaders-high-scores";
-// NEW: Read the same account session key that auth.js sets after login.
-const leaderboardSessionKey = "type-invaders-session";
-// NEW: Store each player's personal bests alongside the existing profile records.
-const playerProfilePrefix = "type-invaders-profile-";
+const networkStatus = byId("networkStatus");
 let scores = [];
-try {
-  const saved = JSON.parse(localStorage.getItem(storageKey) || "[]");
-  // NEW: Keep only named account scores; older guest and number-only entries are excluded.
-  if (Array.isArray(saved)) scores = saved.filter(entry => entry && typeof entry.name === "string" && entry.name.trim() && Number.isSafeInteger(entry.score) && entry.score > 0).sort((a,b) => b.score-a.score).slice(0,5);
-} catch { /* Storage can be unavailable. */ }
-if (!scores.length) {
-  scores = [{ name: "Sample Pilot", score: 1200 }];
-  try { localStorage.setItem(storageKey, JSON.stringify(scores)); } catch { /* Keep the sample row in memory. */ }
-}
+let player;
+let rankVersion = 0;
+let pendingLikes = 0;
+let refreshingScores = false;
+let scoreRefreshPending = false;
+const guestProfileKey = "type-invaders-profile-guest";
 
-const leaderboardLikesStorageKey = "type-invaders-leaderboard-likes";
-function readLeaderboardLikes() {
+async function refreshScores() {
+  if (pendingLikes) return;
+  if (refreshingScores) {
+    scoreRefreshPending = true;
+    return;
+  }
+  refreshingScores = true;
+  const version = rankVersion;
   try {
-    const saved = JSON.parse(localStorage.getItem(leaderboardLikesStorageKey) || "{}");
-    if (saved && typeof saved === "object" && !Array.isArray(saved)) {
-      return Object.fromEntries(Object.entries(saved)
-        .filter(([, voters]) => Array.isArray(voters))
-        .map(([name, voters]) => [name, voters.filter(voter => typeof voter === "string")]));
+    const { players } = await TypeInvaders.request("leaderboard");
+    if (version === rankVersion && JSON.stringify(players) !== JSON.stringify(scores)) {
+      scores = players;
+      renderScores();
     }
-  } catch { /* Start with no likes if storage is unavailable. */ }
-  return {};
-}
-
-function currentLikeVoter() {
-  const username = sessionStorage.getItem(leaderboardSessionKey);
-  return username ? "user:" + username.toLowerCase() : "guest";
+  } catch {
+    // The next refresh will retry.
+  } finally {
+    refreshingScores = false;
+    if (scoreRefreshPending) {
+      scoreRefreshPending = false;
+      void refreshScores();
+    }
+  }
 }
 
 const game = { mode:"ready", score:0, wave:1, lives:3, kills:0, elapsed:0, spawn:0, enemies:[], effects:[], target:null, charge:0, fever:0, spawnCount:0, starTime:0, waveAt:-Infinity, feverAt:-Infinity };
@@ -79,74 +79,61 @@ const shipY = () => height - 105;
 const shipX = () => width / 2;
 
 // NEW: Track score updates from other tabs of this site on the same browser profile.
-const liveChatEntries = new Map();
-const liveChatTabKey = "type-invaders-live-chat-tab";
-let liveChatTabId = sessionStorage.getItem(liveChatTabKey);
-if (!liveChatTabId) {
-  liveChatTabId = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
-  sessionStorage.setItem(liveChatTabKey, liveChatTabId);
-}
-const liveChatChannel = "BroadcastChannel" in window ? new BroadcastChannel("type-invaders-live-scores") : null;
+let latestActivityId = 0;
+let refreshingActivity = false;
+let activityRefreshPending = false;
+const shownActivity = new Set();
 
-// Show each incoming score update as a short-lived floating toast.
 function renderLiveChat(entry) {
   const side = Math.random() < .5 ? "left" : "right";
   const list = byId(side === "left" ? "liveChatLeftList" : "liveChatList");
-  if (!list) return;
   const item = document.createElement("li");
   item.className = "live-chat-float-up";
-  item.textContent = entry.message;
+  item.textContent = entry.body;
   list.append(item);
   window.setTimeout(() => item.remove(), 5000);
 }
 
-// Keep message IDs briefly so duplicate BroadcastChannel/storage events are ignored.
-setInterval(() => {
-  const cutoff = Date.now() - 10000;
-  for (const [messageId, entry] of liveChatEntries) {
-    if (entry.updatedAt <= cutoff) liveChatEntries.delete(messageId);
+async function refreshActivity() {
+  if (refreshingActivity) {
+    activityRefreshPending = true;
+    return;
   }
-}, 1000);
-
-// NEW: Apply score updates received from sibling tabs, excluding this tab's own broadcast.
-function receiveLiveChatUpdate(entry) {
-  if (!entry || !entry.messageId || entry.tabId === liveChatTabId || typeof entry.message !== "string") return;
-  if (liveChatEntries.has(entry.messageId)) return;
-  liveChatEntries.set(entry.messageId, entry);
-  renderLiveChat(entry);
+  refreshingActivity = true;
+  try {
+    const { entries } = await TypeInvaders.request("activity");
+    for (const entry of entries) {
+      if (entry.id <= latestActivityId) continue;
+      if (!shownActivity.delete(entry.id)) renderLiveChat(entry);
+      latestActivityId = entry.id;
+    }
+  } catch {
+    // The next refresh will retry.
+  } finally {
+    refreshingActivity = false;
+    if (activityRefreshPending) {
+      activityRefreshPending = false;
+      void refreshActivity();
+    }
+  }
 }
 
-// NEW: Send this tab's current score and receive live score messages from other tabs.
-if (liveChatChannel) liveChatChannel.addEventListener("message", event => receiveLiveChatUpdate(event.data));
-window.addEventListener("storage", event => {
-  if (event.key !== "type-invaders-live-score-message" || !event.newValue) return;
-  try { receiveLiveChatUpdate(JSON.parse(event.newValue)); } catch { /* Ignore an invalid cross-tab message. */ }
-});
-
-// NEW: Publish a start, timed score, or game-over message to every other local tab.
-function publishLiveChatMessage(kind) {
-  const name = sessionStorage.getItem(leaderboardSessionKey) || "Guest";
-  const message = kind === "start"
-    ? name + " start playing!"
-    : kind === "lost"
-      ? name + " died with " + game.score + " scores!"
-      : name + " got " + game.score + " scores";
-  const entry = {
-    messageId: liveChatTabId + "-" + Date.now() + "-" + Math.random(),
-    tabId: liveChatTabId,
-    message,
-    updatedAt: Date.now()
-  };
-  liveChatEntries.set(entry.messageId, entry);
-  while (liveChatEntries.size > 30) liveChatEntries.delete(liveChatEntries.keys().next().value);
-  renderLiveChat(entry);
-  if (liveChatChannel) liveChatChannel.postMessage(entry);
-  try { localStorage.setItem("type-invaders-live-score-message", JSON.stringify(entry)); } catch { /* BroadcastChannel remains available when storage is blocked. */ }
+async function publishLiveChatMessage(kind) {
+  if (!player) return;
+  try {
+    const entry = await TypeInvaders.request("activity", "POST", { kind, score: game.score });
+    if (entry.id > latestActivityId) {
+      shownActivity.add(entry.id);
+      setTimeout(() => shownActivity.delete(entry.id), 15000);
+      renderLiveChat(entry);
+    }
+  } catch {
+    // Activity notices expire quickly. Gameplay can continue offline.
+  }
 }
 
-// NEW: Post the current score every 20 seconds while gameplay is active in this tab.
 setInterval(() => {
-  if (game.mode === "running") publishLiveChatMessage("score");
+  if (game.mode === "running") void publishLiveChatMessage("score");
 }, 20000);
 
 function createAudioClip(path, volume, loop = false, preload = "none") {
@@ -214,8 +201,6 @@ function updateMusicButton(isPlaying) {
 function renderScores() {
   const list = byId("scores");
   list.replaceChildren();
-  const likes = readLeaderboardLikes();
-  const voter = currentLikeVoter();
   for (let i = 0; i < 5; i++) {
     const row = document.createElement("li");
     const entry = scores[i];
@@ -228,34 +213,47 @@ function renderScores() {
     const record = document.createElement("span");
     record.className = "leaderboard-record";
     const name = document.createElement("span");
-    name.textContent = entry.name;
+    name.textContent = entry.username;
     const score = document.createElement("strong");
     score.textContent = pad(entry.score);
     record.append(name, document.createTextNode(" · "), score);
 
-    const playerKey = entry.name.toLowerCase();
-    const voters = likes[playerKey] || [];
-    const liked = voters.includes(voter);
     const likeButton = document.createElement("button");
     likeButton.type = "button";
     likeButton.className = "leaderboard-like";
-    likeButton.setAttribute("aria-pressed", String(liked));
-    likeButton.setAttribute("aria-label", (liked ? "Unlike " : "Like ") + entry.name);
+    const canLike = player && player.id !== entry.id;
+    likeButton.disabled = !canLike;
     const heart = document.createElement("span");
     heart.className = "leaderboard-heart";
     heart.setAttribute("aria-hidden", "true");
-    heart.textContent = liked ? "♥" : "♡";
     const likeCount = document.createElement("span");
-    likeCount.textContent = voters.length;
+    const updateLike = (liked, likes) => {
+      likeButton.setAttribute("aria-pressed", String(liked));
+      likeButton.setAttribute("aria-label", (liked ? "Unlike " : "Like ") + entry.username);
+      heart.textContent = liked ? "♥" : "♡";
+      likeCount.textContent = likes;
+    };
+    updateLike(Boolean(entry.liked), entry.likes);
     likeButton.append(heart, likeCount);
-    likeButton.addEventListener("click", () => {
-      const updated = readLeaderboardLikes();
-      const current = updated[playerKey] || [];
-      updated[playerKey] = current.includes(voter)
-        ? current.filter(existing => existing !== voter)
-        : [...current, voter];
-      try { localStorage.setItem(leaderboardLikesStorageKey, JSON.stringify(updated)); } catch { /* Keep this click local if storage is unavailable. */ }
-      renderScores();
+    likeButton.addEventListener("click", async () => {
+      const liked = !entry.liked;
+      pendingLikes++;
+      rankVersion++;
+      likeButton.disabled = true;
+      updateLike(liked, entry.likes + (liked ? 1 : -1));
+      try {
+        const { likes } = await TypeInvaders.request("likes", "PUT", { recipient: entry.id, liked });
+        entry.liked = Number(liked);
+        entry.likes = likes;
+        updateLike(liked, likes);
+      } catch (error) {
+        updateLike(Boolean(entry.liked), entry.likes);
+        networkStatus.textContent = error.message;
+      } finally {
+        likeButton.disabled = !canLike;
+        pendingLikes--;
+        void refreshScores();
+      }
     });
 
     row.append(record, likeButton);
@@ -263,44 +261,37 @@ function renderScores() {
   }
 }
 
-// NEW: Use a separate local profile for each registered account and one for Guest.
-function getPlayerProfileKey() {
-  const username = sessionStorage.getItem(leaderboardSessionKey);
-  return playerProfilePrefix + (username ? "user-" + username.toLowerCase() : "guest");
-}
-
-// NEW: Load validated personal bests while retaining any other saved profile fields.
-function getPlayerProfile() {
+function readGuestProfile() {
   try {
-    const saved = JSON.parse(localStorage.getItem(getPlayerProfileKey()) || "{}");
-    if (saved && typeof saved === "object" && !Array.isArray(saved)) {
-      return {
-        ...saved,
-        highestScore: Number.isSafeInteger(saved.highestScore) && saved.highestScore >= 0 ? saved.highestScore : 0,
-        highestWave: Number.isSafeInteger(saved.highestWave) && saved.highestWave > 0 ? saved.highestWave : 1
-      };
-    }
-  } catch { /* Use default profile values if stored data is unavailable. */ }
+    const saved = JSON.parse(localStorage.getItem(guestProfileKey));
+    if (saved) return {
+      highestScore: Number.isSafeInteger(saved.highestScore) ? saved.highestScore : 0,
+      highestWave: Number.isSafeInteger(saved.highestWave) ? saved.highestWave : 1
+    };
+  } catch {}
   return { highestScore: 0, highestWave: 1 };
 }
 
-// NEW: Save personal bests for the current player after a game ends.
-function savePlayerProfile() {
-  const profile = getPlayerProfile();
-  profile.highestScore = Math.max(profile.highestScore, game.score);
-  profile.highestWave = Math.max(profile.highestWave, game.wave);
-  try {
-    localStorage.setItem(getPlayerProfileKey(), JSON.stringify(profile));
-  } catch { /* Keep the completed game playable if profile storage is unavailable. */ }
-}
-
-// NEW: Refresh the profile dialog from the logged-in account or Guest's saved record.
-function renderPlayerProfile() {
-  const username = sessionStorage.getItem(leaderboardSessionKey);
-  const profile = getPlayerProfile();
-  byId("profileDialogName").textContent = username || "Guest";
-  byId("profileHighscore").textContent = pad(profile.highestScore);
-  byId("profileHighestWave").textContent = pad(profile.highestWave, 2);
+async function renderPlayerProfile() {
+  const name = byId("profileDialogName");
+  const record = byId("profileHighscore");
+  const wave = byId("profileHighestWave");
+  name.textContent = player?.username || "Guest";
+  if (player) {
+    record.textContent = wave.textContent = "…";
+    try {
+      const { stats } = await TypeInvaders.request("missions");
+      record.textContent = pad(stats.best ?? 0);
+      wave.textContent = pad(stats.wave ?? 1, 2);
+    } catch {
+      record.textContent = wave.textContent = "—";
+      networkStatus.textContent = "Could not load profile stats.";
+    }
+  } else {
+    const guest = readGuestProfile();
+    record.textContent = pad(guest.highestScore);
+    wave.textContent = pad(guest.highestWave, 2);
+  }
 }
 
 // NEW: Open and close the profile dialog from the player name button.
@@ -458,17 +449,37 @@ function start() {
   publishLiveChatMessage("start");
 }
 
+async function saveRun(pilot, score, wave) {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const runId = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+  const run = { userId: pilot.id, runId, score, wave, combo: 0 };
+  const key = "type-invaders-pending-" + pilot.id + "-" + runId;
+  let queued = false;
+  try {
+    localStorage.setItem(key, JSON.stringify(run));
+    queued = true;
+  } catch {}
+  try {
+    await TypeInvaders.request("missions", "POST", run);
+    try { localStorage.removeItem(key); } catch {}
+    void refreshScores();
+  } catch {
+    networkStatus.textContent = queued ? "Score queued. Reload to sync when online." : "Could not save this score.";
+  }
+}
+
 function end() {
-  // NEW: Announce the player's final score when the game ends after losing their lives.
-  publishLiveChatMessage("lost");
-  // NEW: Update personal bests for any player, including Guest, separately from the leaderboard.
-  savePlayerProfile();
-  // NEW: Only save leaderboard entries when a registered account is logged in.
-  const username = sessionStorage.getItem(leaderboardSessionKey);
-  if (game.score > 0 && username) {
-    scores = [...scores, { name: username, score: game.score }].sort((a,b) => b.score-a.score).slice(0,5);
-    try { localStorage.setItem(storageKey, JSON.stringify(scores)); } catch { /* Keep scores in memory. */ }
-    renderScores();
+  void publishLiveChatMessage("lost");
+  if (player) {
+    void saveRun(player, game.score, game.wave);
+  } else {
+    const guest = readGuestProfile();
+    try {
+      localStorage.setItem(guestProfileKey, JSON.stringify({
+        highestScore: Math.max(guest.highestScore, game.score),
+        highestWave: Math.max(guest.highestWave, game.wave)
+      }));
+    } catch {}
   }
   setMode("over");
 }
@@ -851,6 +862,22 @@ function frame(now) {
 }
 
 renderScores();
+TypeInvaders.session.then(async user => {
+  player = user;
+  renderScores();
+  void refreshScores();
+  if (player) {
+    try {
+      await TypeInvaders.syncRuns(player);
+      void refreshScores();
+    } catch {
+      networkStatus.textContent = "Some scores are waiting to sync.";
+    }
+  }
+}).catch(() => { void refreshScores(); });
+void refreshActivity();
+TypeInvaders.watch("leaderboard", refreshScores);
+TypeInvaders.watch("activity", refreshActivity);
 renderHud();
 resize();
 window.addEventListener("resize", resize);

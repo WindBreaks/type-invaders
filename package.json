@@ -1,0 +1,10 @@
+{
+  "name": "type-invaders",
+  "private": true,
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node server.js"
+  }
+}
