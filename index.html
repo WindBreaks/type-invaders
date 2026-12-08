@@ -10,6 +10,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css?v=merged-playfield">
 <script src="music.js?v=resume-audio" defer></script>
+<script src="cloud-config.js" defer></script>
+<script src="cloud.js" defer></script>
+<script src="api.js" defer></script>
 <script src="auth.js" defer></script>
 <script src="comment.js" defer></script>
 <script src="game.js?v=merged-playfield" defer></script>
@@ -27,6 +30,7 @@
     <button id="logout" type="button" hidden>Log out</button>
   </nav>
   <!-- NEW: Show the selected player's name and saved game records in a profile dialog. -->
+  <p id="networkStatus" role="status"></p>
   <dialog id="profileDialog" class="profile-dialog" aria-labelledby="profileDialogName">
     <button id="closeProfile" class="profile-close" type="button" aria-label="Close profile">×</button>
     <h2 id="profileDialogName">Guest</h2>
@@ -76,18 +80,18 @@
     </div>
   </section>
   <details>
-    <summary>Leaderboard · scores on this device</summary>
+    <summary>Leaderboard</summary>
     <ol id="scores"></ol>
   </details>
   <section class="comments-panel" aria-labelledby="commentsHeading">
-    <h2 id="commentsHeading">Comments</h2>
+    <h2 id="commentsHeading">Live chat</h2>
     <form id="commentForm">
-      <label for="commentInput">Leave a comment (up to 300 characters)</label>
+      <label for="commentInput">Message (up to 300 characters)</label>
       <textarea id="commentInput" maxlength="300" rows="3" required></textarea>
-      <button type="submit">Post comment</button>
+      <button type="submit">Send message</button>
       <p id="commentStatus" role="status" aria-live="polite"></p>
     </form>
-    <ul id="commentList" aria-live="polite"></ul>
+    <ul id="commentList" aria-live="polite" aria-relevant="additions"></ul>
   </section>
 </main>
 <!-- Temporary score toasts rise in both side lanes on wide screens. -->

@@ -1280,3 +1280,7 @@ summary {
     transform: none;
   }
 }
+
+#networkStatus:empty { display: none; }
+
+#email-field[hidden], .login-field[hidden] { display: none; }

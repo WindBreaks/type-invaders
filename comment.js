@@ -1,105 +1,68 @@
-
 "use strict";
-
-const COMMENT_KEY = "type-invaders-comments";
-const COMMENT_SESSION_KEY = "type-invaders-session";
 
 const commentForm = document.getElementById("commentForm");
 const commentInput = document.getElementById("commentInput");
 const commentList = document.getElementById("commentList");
 const commentStatus = document.getElementById("commentStatus");
+let latestMessageId;
+let refreshingComments = false;
+let commentRefreshPending = false;
+const reconnecting = "Chat connection lost. Reconnecting…";
 
-// Load saved comments
-function getComments() {
-    try {
-        const comments = JSON.parse(
-            localStorage.getItem(COMMENT_KEY) || "[]"
-        );
-
-        return Array.isArray(comments) ? comments : [];
-    } catch {
-        return [];
+async function refreshComments() {
+  if (refreshingComments) {
+    commentRefreshPending = true;
+    return;
+  }
+  refreshingComments = true;
+  try {
+    const { messages } = await TypeInvaders.request("chat");
+    if (commentStatus.textContent === reconnecting) commentStatus.textContent = "";
+    const id = messages.at(-1)?.id ?? 0;
+    if (id === latestMessageId) return;
+    latestMessageId = id;
+    const follow = commentList.scrollHeight - commentList.scrollTop - commentList.clientHeight < 25;
+    commentList.replaceChildren(...messages.map(message => {
+      const item = document.createElement("li");
+      const author = document.createElement("strong");
+      author.textContent = message.username + " : ";
+      item.append(author, message.body);
+      return item;
+    }));
+    if (follow) commentList.scrollTop = commentList.scrollHeight;
+  } catch {
+    if (!commentStatus.textContent) commentStatus.textContent = reconnecting;
+  } finally {
+    refreshingComments = false;
+    if (commentRefreshPending) {
+      commentRefreshPending = false;
+      void refreshComments();
     }
+  }
 }
 
-// Display comments
-function renderComments() {
-
-    if (!commentList) return;
-
-    commentList.replaceChildren();
-
-    const comments = getComments();
-
-    comments.forEach(comment => {
-
-        const item = document.createElement("li");
-
-        const username = document.createElement("strong");
-        username.textContent = comment.username + " : ";
-
-        const message = document.createElement("span");
-        message.textContent = comment.message;
-
-        item.append(username, message);
-
-        commentList.append(item);
-    });
-}
-
-// Submit comment
-if (commentForm && commentInput) commentForm.addEventListener("submit", function(event) {
-
-    event.preventDefault();
-
-    const message = commentInput.value.trim();
-
-    // Prevent empty comments
-    if (!message) {
-        if (commentStatus) commentStatus.textContent = "Write a comment first.";
-        return;
-    }
-
-    // Limit comment length
-    if (message.length > 300) {
-        if (commentStatus) commentStatus.textContent = "Comment must not exceed 300 characters.";
-        return;
-    }
-
-    // NEW: Require a registered login before accepting a comment.
-    const username = sessionStorage.getItem(COMMENT_SESSION_KEY);
-    if (!username) {
-        window.alert("You need to register first to post a comment.");
-        return;
-    }
-
-    const comments = getComments();
-
-    // Add new comment
-    comments.push({
-        username,
-        message: message
-    });
-
-    // Save comments
-    try {
-        localStorage.setItem(
-            COMMENT_KEY,
-            JSON.stringify(comments)
-        );
-    } catch {
-        if (commentStatus) commentStatus.textContent = "Unable to save comment on this device.";
-        return;
-    }
-
-    // Clear input
-    commentInput.value = "";
-    if (commentStatus) commentStatus.textContent = "Comment posted.";
-
-    // Refresh comment list
-    renderComments();
-
+commentForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  const original = commentInput.value;
+  const message = original.trim();
+  if (!message) {
+    commentStatus.textContent = "Write a message first.";
+    return;
+  }
+  const button = commentForm.querySelector("button");
+  button.disabled = true;
+  try {
+    await TypeInvaders.request("chat", "POST", { message });
+    if (commentInput.value === original) commentInput.value = "";
+    commentStatus.textContent = "";
+    commentList.scrollTop = commentList.scrollHeight;
+    void refreshComments();
+  } catch (error) {
+    commentStatus.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
 });
 
-// Display saved comments on page load
-renderComments();
+void refreshComments();
+TypeInvaders.watch("chat", refreshComments);
