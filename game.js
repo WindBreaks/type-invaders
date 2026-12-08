@@ -554,6 +554,8 @@ document.addEventListener("click", event => {
   if (control && !control.matches("#sound, #action")) playUiClick();
 }, true);
 document.addEventListener("keydown", event => {
+  const control = event.target.closest("a, button, input, textarea, select, summary, [contenteditable]");
+  if (control && control !== typing && control !== action) return;
   if (event.key === "Escape" && ["running","paused"].includes(game.mode)) {
     event.preventDefault();
     setMode(game.mode === "running" ? "paused" : "running");
